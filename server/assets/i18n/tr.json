@@ -2435,7 +2435,7 @@
  "pic.defaultOption": {"from": "{value} (default)", "text": "{value} (varsayılan)"},
  "pic.defaultSet": {"from": "Put back LG’s default", "text": "LG'nin varsayılanına döndür"},
  "pic.export": {"from": "Export JSON", "text": "JSON olarak dışa aktar"},
- "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored.", "text": "Geçerli görüntü ayarlarını değiştirmeden JSON olarak indirir. Bu dosya geri yüklenemez."},
+ "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them.", "text": "Geçerli görüntü ayarlarını değiştirmeden JSON olarak indirir."},
  "pic.exportTitle": {"from": "Export current settings", "text": "Geçerli ayarları dışa aktar"},
  "pic.group.export": {"from": "Export", "text": "Dışa aktar"},
  "pic.group.reset": {"from": "Reset", "text": "Sıfırla"},

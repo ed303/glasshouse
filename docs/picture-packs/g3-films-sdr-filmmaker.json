@@ -1,0 +1,29 @@
+{
+  "format": "glasshouse-picture-pack",
+  "version": 1,
+  "id": "lg-g3-films",
+  "revision": 1,
+  "title": "G3 Films SDR Filmmaker",
+  "source": {
+    "title": "LG OLEDs 2023–2025 Optimized Settings",
+    "revision": "19.6",
+    "credits": ["P40L0", "Aesop"]
+  },
+  "profiles": [
+    {
+      "id": "webos-sdr-filmmaker",
+      "title": "G3 Films SDR Filmmaker",
+      "target": {
+        "modelFamilies": ["G3"],
+        "source": "webos-app",
+        "signal": "sdr",
+        "mode": "filmmaker"
+      },
+      "settings": {
+        "contrast": 85,
+        "brightness": 49,
+        "color": 55
+      }
+    }
+  ]
+}

@@ -2367,7 +2367,7 @@
  "pic.cms.yellow": {"from": "Yellow", "text": "Keltainen"},
  "pic.colour": {"from": "Colour", "text": "Väri"},
  "pic.export": {"from": "Export JSON", "text": "Vie JSON"},
- "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored.", "text": "Lataa nykyiset kuva-asetukset JSON-muodossa muuttamatta niitä. Tätä tiedostoa ei voi palauttaa."},
+ "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them.", "text": "Lataa nykyiset kuva-asetukset JSON-muodossa muuttamatta niitä."},
  "pic.exportTitle": {"from": "Export current settings", "text": "Vie nykyiset asetukset"},
  "pic.group.export": {"from": "Export", "text": "Vienti"},
  "pic.input.apps": {"from": "apps", "text": "sovellukset"},

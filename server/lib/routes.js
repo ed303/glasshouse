@@ -3322,6 +3322,18 @@ function handleRequest(req, res) {
     });
   }
 
+  if (pathname === '/api/picture/import/preview' || pathname === '/api/picture/import/apply') {
+    if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'POST required' }));
+    if (!config.allowControl) return send(res, 403, JSON.stringify({ ok: false, error: msg('srv.controlsOff', 'controls disabled in config') }));
+    var previewImport = pathname === '/api/picture/import/preview';
+    // Leave room for the selection IDs alongside the browser's 64 KiB pack file.
+    return readJsonBody(req, res, function (body) {
+      var reply = function (r) { send(res, r.ok ? 200 : r.status, JSON.stringify(r)); };
+      if (previewImport) return lgSettingsModule.previewPictureImport(body, reply);
+      lgSettingsModule.applyPictureImport(body.confirmation, reply);
+    }, previewImport ? 81920 : 1024);
+  }
+
   if (pathname === '/api/picture') {
     return lgSettingsModule.collect('picture', function (r) {
       // available false where the TV offers none: both dashboards then leave the tab out.

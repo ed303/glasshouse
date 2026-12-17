@@ -421,7 +421,7 @@
  "ctl.pointer.motionHint": {"from": "Hold here and point the phone to move. Let go to stop. Tap to click.", "text": "Przytrzymaj tutaj i celuj telefonem, aby przesuwać. Puść, aby zatrzymać. Stuknij, aby kliknąć."},
  "ctl.pointer.transport": {"text": "Połączenie", "from": "Connection"},
  "pic.export": {"text": "Eksportuj JSON", "from": "Export JSON"},
- "pic.exportDesc": {"text": "Pobiera bieżące ustawienia obrazu jako JSON bez ich zmieniania. Tego pliku nie można przywrócić.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "Pobiera bieżące ustawienia obrazu jako JSON bez ich zmieniania.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "Eksportuj bieżące ustawienia", "from": "Export current settings"},
  "pic.group.export": {"text": "Eksport", "from": "Export"},
  "server.experimental.pointer": {"text": "Obsługa wskaźnika", "from": "Pointer input"},

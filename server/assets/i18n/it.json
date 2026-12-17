@@ -929,7 +929,7 @@
  "phone.tls.note": {"text": "Solo se il tuo broker è configurato per questo. Di solito sulla porta 8883.", "from": "Only if your broker is set up for it. Usually on port 8883."},
  "phone.unreachable": {"text": "Impossibile raggiungere la TV. Controlla che il telefono sia sulla stessa rete.", "from": "Could not reach the TV. Check your phone is on the same network."},
  "pic.export": {"text": "Esporta JSON", "from": "Export JSON"},
- "pic.exportDesc": {"text": "Scarica le impostazioni dell'immagine attuali in JSON senza modificarle. Questo file non può essere ripristinato.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "Scarica le impostazioni dell'immagine attuali in JSON senza modificarle.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "Esporta le impostazioni attuali", "from": "Export current settings"},
  "pic.group.export": {"text": "Esporta", "from": "Export"},
  "pv.connectivity.active": {"text": "Online · Simulazione attiva", "from": "Online · simulation enabled"},

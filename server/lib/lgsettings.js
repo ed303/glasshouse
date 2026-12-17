@@ -758,6 +758,702 @@ function exportPicture(cb) {
   });
 }
 
+// The export also contains keys that select a mode, apply across profiles,
+// or need a separate write protocol. Only ordinary adjustments belong here.
+var importRows = ROWS.filter(function (r) {
+  return r.section === 'picture' && r.category === 'picture' && r.modified &&
+    !r.perApp && !r.perColourSystem && !r.also && r.id !== 'wbMethod' &&
+    (!r.type || r.type === 'choice' || r.type === 'number');
+});
+var importPreviews = [];
+var importingPicture = false;
+
+function importError(status, error) {
+  return { ok: false, status: status, error: error };
+}
+
+function pictureImportScope(d) {
+  if (!d || !['input', 'pictureMode', 'dynamicRange'].every(function (key) {
+    return typeof d[key] === 'string' && d[key].trim().length > 0;
+  })) return null;
+  return { input: d.input, pictureMode: d.pictureMode, dynamicRange: d.dynamicRange,
+    _3dStatus: typeof d._3dStatus === 'string' ? d._3dStatus : null };
+}
+
+function pictureImportReadError(read, expected) {
+  if (!read || read.returnValue !== true || !read.settings || typeof read.settings !== 'object' ||
+      Array.isArray(read.settings) || !pictureImportScope(read.dimension)) {
+    return importError(503, msg('srv.lgs.importUnreadable', 'The active picture profile could not be read.'));
+  }
+  var scope = pictureImportScope(read.dimension);
+  if (scope.input === 'gallery') return importError(409, msg('srv.lgs.galleryLocked', 'The picture is locked while Gallery is on screen.'));
+  var isf = read.settings.isfMode;
+  var mode = scope.pictureMode;
+  if (isf && typeof isf[mode] === 'string' && isf[mode] !== 'none') {
+    return importError(409, msg('srv.lgs.importIsf', 'This picture mode is locked by an ISF calibration.'));
+  }
+  if (scope.input !== expected.input || mode !== expected.pictureMode ||
+      scope.dynamicRange !== expected.dynamicRange ||
+      (Object.prototype.hasOwnProperty.call(expected, '_3dStatus') && scope._3dStatus !== expected._3dStatus)) {
+    return importError(409, msg('srv.lgs.importScope', 'The file or preview does not match the active input, picture mode and signal. Open the matching profile and preview again.'));
+  }
+  return null;
+}
+
+function pictureImportValue(r, raw) {
+  if (r.type === 'number') {
+    if (typeof raw === 'string' && /^-?\d+$/.test(raw)) raw = Number(raw);
+    return isInt(raw) ? raw : undefined;
+  }
+  if (r.type === 'choice') {
+    return typeof raw === 'string' || typeof raw === 'boolean' || isInt(raw) ? raw : undefined;
+  }
+  if (raw === r.on) return true;
+  if (raw === r.off) return false;
+}
+
+function pictureImportAvailable(r, desc, settings, scope, colourDesc) {
+  if (!desc || !desc.visible || !desc.active || (r.unless && settings[r.unless] !== undefined)) return false;
+  if (r.cms && (/game/i.test(scope.pictureMode) ||
+      (colourDesc && colourDesc.arrayExt && colourDesc.arrayExt.some(function (c) { return c.value === 'user'; }) &&
+      settings.dynamicColor !== 'user'))) return false;
+  return r.type === 'choice' ? Array.isArray(desc.arrayExt) :
+    r.type !== 'number' || (isFinite(desc.min) && isFinite(desc.max) &&
+      typeof desc.min === 'number' && typeof desc.max === 'number');
+}
+
+function pictureImportStored(r, value, desc) {
+  if (r.type === 'number' && isInt(desc.step) && desc.step > 1 && (value - desc.min) % desc.step !== 0) return undefined;
+  return valueToStore(r, value, desc);
+}
+
+function settingDescriptions(reply) {
+  return reply && Array.isArray(reply.results)
+    ? reply.results.filter(function (item) { return item && typeof item.key === 'string'; }) : [];
+}
+
+function pictureImportPlan(file, expected, cb) {
+  luna('com.webos.service.settings/getSystemSettings', { category: 'picture' }, function (read) {
+    var error = pictureImportReadError(read, expected);
+    if (error) return cb(error);
+    var scope = pictureImportScope(read.dimension);
+    var keys = Object.keys(file.settings);
+    var candidates = importRows.filter(function (r) {
+      return keys.indexOf(r.key) !== -1 && Object.prototype.hasOwnProperty.call(read.settings, r.key);
+    });
+    var ask = candidates.map(function (r) { return r.key; });
+    if (ask.length === 0) return finish({});
+    if (ask.indexOf('dynamicColor') === -1 && candidates.some(function (r) { return r.cms; }) &&
+        read.settings.dynamicColor !== undefined) ask.push('dynamicColor');
+    luna('com.webos.service.settings/getSystemSettingDesc', { category: 'picture', keys: ask }, function (reply) {
+      var descriptions = Object.create(null);
+      settingDescriptions(reply).forEach(function (item) { descriptions[item.key] = describe(item); });
+      finish(descriptions);
+    });
+
+    function finish(descriptions) {
+      var changes = [];
+      var unchanged = [];
+      var skipped = [];
+      keys.forEach(function (key) {
+        var row = importRows.filter(function (r) { return r.key === key; })[0];
+        if (!row) return skipped.push({ key: key, reason: 'outside' });
+        var desc = descriptions[key];
+        if (!Object.prototype.hasOwnProperty.call(read.settings, key) ||
+            !pictureImportAvailable(row, desc, read.settings, scope, descriptions.dynamicColor)) {
+          return skipped.push({ key: key, title: row.title, reason: 'unavailable' });
+        }
+        var from = pictureImportValue(row, read.settings[key]);
+        var to = pictureImportValue(row, file.settings[key]);
+        if (from === undefined || to === undefined || pictureImportStored(row, to, desc) === undefined) {
+          return skipped.push({ key: key, title: row.title, reason: 'value' });
+        }
+        if (from === to) return unchanged.push(key);
+        changes.push({ key: key, id: row.id, title: row.title, from: from, to: to });
+      });
+      // If Colour adjustment will change, apply the sliders first while their
+      // current availability still holds. Newly enabled sliders need a new preview.
+      var gate = changes.filter(function (change) { return change.id === 'dynamicColor'; })[0];
+      if (gate) changes.push(changes.splice(changes.indexOf(gate), 1)[0]);
+      cb({ ok: true, dimension: scope, changes: changes, skipped: skipped, unchanged: unchanged });
+    }
+  });
+}
+
+// Pack targets are portable until the preview binds the selected profiles to a TV.
+var PACK_SIGNALS = { sdr: 'sdr', hdr: 'hdr', dolbyVision: 'dolbyHdr' };
+var PACK_MODES = {
+  filmmaker: { sdr: 'filmMaker', hdr: 'hdrFilmMaker', dolbyVision: 'dolbyHdrFilmMaker' },
+  cinema: { sdr: 'cinema', hdr: 'hdrCinema', dolbyVision: 'dolbyHdrCinema' },
+  'cinema-home': { hdr: 'hdrCinemaHome', dolbyVision: 'dolbyHdrCinemaHome' },
+  'cinema-bright': { hdr: 'hdrCinemaBright', dolbyVision: 'dolbyHdrCinemaBright' },
+  vivid: { sdr: 'vivid', hdr: 'hdrVivid', dolbyVision: 'dolbyHdrVivid' },
+  game: { sdr: 'game', hdr: 'hdrGame', dolbyVision: 'dolbyHdrGame' },
+  'expert-bright': { sdr: 'expert1' },
+  'expert-dark': { sdr: 'expert2' }
+};
+
+function packPictureSettings(settings) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+  var ids = Object.keys(settings);
+  var raw = Object.create(null);
+  if (!ids.length || !ids.every(function (id) {
+    var row = rowById(id);
+    if (!row || importRows.indexOf(row) === -1 || row.group === 'whiteBalance' || row.cms) return false;
+    var value = settings[id];
+    if (row.type === 'number' && !isInt(value)) return false;
+    if (!row.type && typeof value === 'boolean') value = value ? row.on : row.off;
+    if (pictureImportValue(row, value) === undefined) return false;
+    raw[row.key] = value;
+    return true;
+  })) return null;
+  return raw;
+}
+
+function readPicturePack(file, selection) {
+  var fixedInput = file.version === 2;
+  if ((!fixedInput && file.version !== 1) || !Array.isArray(file.profiles) || !file.profiles.length || file.profiles.length > 64 ||
+      (selection !== null && !Array.isArray(selection))) return null;
+  var ids = Object.create(null);
+  var profiles = [];
+  if (!file.profiles.every(function (profile) {
+    if (!profile || typeof profile.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(profile.id) ||
+        ids[profile.id] || typeof profile.title !== 'string' || !profile.title.trim() ||
+        profile.title.length > 120) return false;
+    var target = profile.target;
+    if (!target || !Array.isArray(target.modelFamilies) || target.modelFamilies.length !== 1 ||
+        target.modelFamilies[0] !== 'G3' || (target.source !== 'webos-app' && target.source !== 'hdmi') ||
+        typeof target.signal !== 'string' || !Object.prototype.hasOwnProperty.call(PACK_SIGNALS, target.signal) ||
+        typeof target.mode !== 'string' || !Object.prototype.hasOwnProperty.call(PACK_MODES, target.mode) ||
+        !PACK_MODES[target.mode][target.signal]) return false;
+    // Older importers must reject fixed-port packs instead of retargeting them
+    // to whichever HDMI input happens to be on screen.
+    if (fixedInput && (target.source !== 'hdmi' || typeof target.input !== 'string' || !/^hdmi[1-4]$/.test(target.input))) return false;
+    if (!fixedInput && Object.prototype.hasOwnProperty.call(target, 'input')) return false;
+    var settings = packPictureSettings(profile.settings);
+    if (!settings) return false;
+    ids[profile.id] = true;
+    profiles.push({ id: profile.id, title: profile.title, source: target.source, input: fixedInput ? target.input : null,
+      signal: PACK_SIGNALS[target.signal], mode: PACK_MODES[target.mode][target.signal], settings: settings,
+      selected: selection === null || selection.indexOf(profile.id) !== -1 });
+    return true;
+  })) return null;
+  if (selection !== null && !selection.every(function (id, index) {
+    return typeof id === 'string' && ids[id] && selection.indexOf(id) === index;
+  })) return null;
+  return profiles;
+}
+
+// The G3 uses the same scales for these Picture sliders across its modes.
+// Live descriptions cannot establish which choices an inactive mode offers.
+var PACK_OPTIONAL_SLIDERS = ['backlight', 'tint', 'colorTemperature', 'sharpness'];
+var PACK_BATCH_KEYS = ['contrast', 'brightness', 'color'].concat(PACK_OPTIONAL_SLIDERS);
+var PACK_LIVE_KEYS = ['gamma', 'peakBrightness', 'dynamicContrast', 'hdrDynamicToneMapping', 'expressionEnhancer', 'colorGamut',
+  'superResolution', 'noiseReduction', 'mpegNoiseReduction', 'smoothGradation', 'realCinema'];
+var PICTURE_GET = 'com.webos.service.settings/getSystemSettings';
+var PICTURE_SET = 'com.webos.service.settings/setSystemSettings';
+
+function packTargetDimension(target) {
+  // LG addresses these settings by input and mode. Including dynamicRange
+  // in the request can make the database lookup fail.
+  return { input: target.input, pictureMode: target.pictureMode };
+}
+
+function readPackTarget(target, keys, cb) {
+  var dimension = packTargetDimension(target);
+  var ask = { category: 'picture', dimension: dimension };
+  if (keys) ask.keys = keys;
+  luna(PICTURE_GET, ask, function (reply) {
+    var found = reply && reply.dimension;
+    if (!found || found.input !== dimension.input || found.pictureMode !== dimension.pictureMode ||
+        (found.dynamicRange !== undefined && found.dynamicRange !== target.dynamicRange) ||
+        !reply.settings || typeof reply.settings !== 'object' || Array.isArray(reply.settings) ||
+        (reply.returnValue !== true && !(keys && partialPackTargetRead(reply, keys)))) {
+      return cb(importError(503, msg('srv.lgs.importPackRead', 'A selected picture profile could not be read at its exact target.')));
+    }
+    cb(null, reply.settings);
+  });
+}
+
+function partialPackTargetRead(reply, keys) {
+  // A partial reply is usable only if it accounts for every requested key.
+  // Optional sliders reported missing may be skipped, never used for writes.
+  var missing = reply.errorKey;
+  if (reply.returnValue !== false || !Array.isArray(missing) || !missing.length) return false;
+  return missing.every(function (key) {
+    return keys.indexOf(key) !== -1 &&
+      (PACK_OPTIONAL_SLIDERS.indexOf(key) !== -1 || PACK_LIVE_KEYS.indexOf(key) !== -1);
+  }) && keys.every(function (key) {
+    return Object.prototype.hasOwnProperty.call(reply.settings, key) !== (missing.indexOf(key) !== -1);
+  });
+}
+
+function packSliderValue(row, raw) {
+  var value = pictureImportValue(row, raw);
+  return value >= row.min && value <= row.max ? value : undefined;
+}
+
+function packAnchorValues(read) {
+  return PACK_BATCH_KEYS.map(function (key) { return packSliderValue(rowById(key), read.settings[key]); });
+}
+
+function packTargetLocked(read, target) {
+  var isf = read.settings.isfMode;
+  var mode = target.pictureMode;
+  // Expert modes can be locked per input. The live lock map does not
+  // establish their status on another profile, so leave those out of a lot.
+  return mode === 'expert1' || mode === 'expert2' ||
+    (isf && typeof isf[mode] === 'string' && isf[mode] !== 'none');
+}
+
+function picturePackPlan(targets, scope, temporarySwitch, cb) {
+  var groups = [];
+  next(0);
+
+  function next(index) {
+    if (index === targets.length) return cb(null, groups);
+    var target = targets[index];
+    var group = { id: target.id, title: target.title, dimension: target.dimension,
+      changes: [], skipped: [], unchanged: [], liveChanges: [] };
+    var needsSwitch = target.dimension.pictureMode !== scope.pictureMode;
+    var liveKeys = [];
+    groups.push(group);
+    var keys = Object.keys(target.settings).filter(function (key) {
+      if (PACK_BATCH_KEYS.indexOf(key) !== -1) return true;
+      var row = rowById(key);
+      var reason = 'outside';
+      if (PACK_LIVE_KEYS.indexOf(key) !== -1) {
+        if (target.dimension.dynamicRange !== scope.dynamicRange) reason = 'signal';
+        else if (target.dimension.input !== scope.input) reason = 'input';
+        else if (needsSwitch && !temporarySwitch) reason = 'switchDisabled';
+        else {
+          liveKeys.push(key);
+          return false;
+        }
+      }
+      group.skipped.push({ key: key, title: row.title, reason: reason });
+      return false;
+    });
+    if (!keys.length) return planLive();
+    readPackTarget(target.dimension, keys, function (error, settings) {
+      if (error) return cb(error);
+      keys.forEach(function (key) {
+        var row = rowById(key);
+        var from = packSliderValue(row, settings[key]);
+        var to = packSliderValue(row, target.settings[key]);
+        if (!Object.prototype.hasOwnProperty.call(settings, key)) {
+          return group.skipped.push({ key: key, title: row.title, reason: 'unavailable' });
+        }
+        if (from === undefined || to === undefined) {
+          return group.skipped.push({ key: key, title: row.title, reason: 'value' });
+        }
+        if (from === to) return group.unchanged.push(key);
+        group.changes.push({ key: key, title: row.title, from: from, to: to,
+          profileId: target.id, profileTitle: target.title });
+      });
+      planLive();
+    });
+
+    function planLive() {
+      if (!liveKeys.length) return next(index + 1);
+      // Keep a known slider in the query so a reply can identify the target
+      // even if none of its requested options exist.
+      readPackTarget(target.dimension, liveKeys.concat('contrast'), function (error, settings) {
+        if (!error) return compareLive(settings);
+        // Some firmware fails a multi-key read when a key is absent.
+        readPackTarget(target.dimension, null, function (failure, fullSettings) {
+          compareLive(failure ? {} : fullSettings);
+        });
+      });
+
+      function compareLive(settings) {
+        liveKeys.forEach(function (key) {
+          var row = rowById(key);
+          var from = pictureImportValue(row, settings[key]);
+          var to = pictureImportValue(row, target.settings[key]);
+          if (from === undefined) return group.skipped.push({ key: key, title: row.title, reason: 'unavailable' });
+          if (valueToStore(row, to, null) === undefined) {
+            return group.skipped.push({ key: key, title: row.title, reason: 'value' });
+          }
+          if (from === to) return group.unchanged.push(key);
+          group.liveChanges.push({ key: key, title: row.title, from: from, to: to, switchMode: needsSwitch,
+            profileId: target.id, profileTitle: target.title });
+        });
+        next(index + 1);
+      }
+    }
+  }
+}
+
+function previewPicturePack(file, selection, temporarySwitch, cb) {
+  var profiles = readPicturePack(file, selection);
+  if (!profiles) return cb(importError(400, msg('srv.lgs.importPackFormat', 'This picture pack contains an invalid profile, selection or setting.')));
+
+  var choices = profiles.map(function (profile) {
+    return { id: profile.id, title: profile.title, selected: profile.selected, active: false };
+  });
+  function reply(result) {
+    result.packProfiles = choices;
+    cb(result);
+  }
+
+  luna('com.webos.service.tv.systemproperty/getSystemProperties', { keys: ['modelName'] }, function (response) {
+    var model = response && response.returnValue === true && response.modelName;
+    if (typeof model !== 'string' || !model.trim()) {
+      return reply(importError(503, msg('srv.lgs.importPackModelRead', 'The TV model could not be read.')));
+    }
+    if (!/^OLED(55|65|77|83)G3[A-Z0-9]*(\.[A-Z0-9]+)*$/i.test(model.trim())) {
+      return reply(importError(409, msg('srv.lgs.importPackModel', 'This picture pack requires an LG OLED G3.')));
+    }
+    luna(PICTURE_GET, { category: 'picture' }, function (read) {
+      var scope = pictureImportScope(read && read.dimension);
+      var error = pictureImportReadError(read, scope);
+      if (error) return reply(error);
+      var targets = [];
+      var addresses = Object.create(null);
+      for (var i = 0; i < profiles.length; i++) {
+        var profile = profiles[i];
+        var input = profile.source === 'webos-app' ? 'default' :
+          (profile.input || (/^hdmi[1-4]$/.test(scope.input) ? scope.input : null));
+        choices[i].active = input === scope.input && profile.mode === scope.pictureMode && profile.signal === scope.dynamicRange;
+        if (!profile.selected) continue;
+        if (profile.input && profile.input !== scope.input) {
+          return reply(importError(409, msg('srv.lgs.importPackFixedInput',
+            'Open {input} and preview this picture pack again.', { input: 'HDMI ' + profile.input.slice(-1) })));
+        }
+        if (!input) return reply(importError(409, msg('srv.lgs.importPackInput', 'Open the HDMI input to use for the selected HDMI profiles, then preview again.')));
+        var address = input + '/' + profile.mode;
+        if (addresses[address]) return reply(importError(409, msg('srv.lgs.importPackAmbiguous', 'Select only one pack profile for each input and picture mode.')));
+        addresses[address] = true;
+        var dimension = { input: input, pictureMode: profile.mode, dynamicRange: profile.signal };
+        if (packTargetLocked(read, dimension)) {
+          return reply(importError(409, msg('srv.lgs.importPackLocked', 'Remove locked or ISF Expert profiles from the selection to preview this batch.')));
+        }
+        targets.push({ id: profile.id, title: profile.title, dimension: dimension, settings: profile.settings });
+      }
+      picturePackPlan(targets, scope, temporarySwitch, function (failure, groups) {
+        if (failure) return reply(failure);
+        var plan = { ok: true, dimension: scope, batchProfiles: groups };
+        if (groups.some(function (group) { return group.changes.length || group.liveChanges.length; })) {
+          plan.confirmation = rememberPicturePreview({ targets: targets, anchor: packAnchorValues(read),
+            temporarySwitch: temporarySwitch, plan: plan });
+        }
+        reply(plan);
+      });
+    });
+  });
+}
+
+function applyPicturePack(preview, stale, done) {
+  var plan = preview.plan;
+  var expected = plan.dimension;
+  var anchor = preview.anchor.slice();
+  var applied = [];
+  var skipped = [];
+  var restoredMode;
+  var work = [];
+  var liveGroups = plan.batchProfiles.filter(function (group) { return group.liveChanges.length; });
+  plan.batchProfiles.forEach(function (group) {
+    group.skipped.forEach(function (skip) {
+      skipped.push({ key: skip.key, title: skip.title, reason: skip.reason, profileTitle: group.title,
+        dimension: group.dimension });
+    });
+    group.changes.forEach(function (change) { work.push({ dimension: group.dimension, change: change }); });
+  });
+
+  function checkAnchor(cb) {
+    luna(PICTURE_GET, { category: 'picture' }, function (read) {
+      var error = pictureImportReadError(read, expected);
+      if (error) return cb(error);
+      if (JSON.stringify(packAnchorValues(read)) !== JSON.stringify(anchor)) return cb(stale);
+      if (preview.targets.some(function (target) { return packTargetLocked(read, target.dimension); })) {
+        return cb(importError(409, msg('srv.lgs.importPackLocked', 'Remove locked or ISF Expert profiles from the selection to preview this batch.')));
+      }
+      cb(null);
+    });
+  }
+
+  function completedProfiles() {
+    return plan.batchProfiles.filter(function (group) {
+      var changes = group.changes.concat(group.liveChanges);
+      return changes.length && !group.skipped.length &&
+        changes.every(function (change) { return applied.indexOf(change) !== -1; });
+    }).map(function (group) { return group.id; });
+  }
+
+  checkAnchor(function (error) {
+    if (error) return done(error);
+    picturePackPlan(preview.targets, expected, preview.temporarySwitch, function (failure, current) {
+      if (failure) return done(failure);
+      if (JSON.stringify(current) !== JSON.stringify(plan.batchProfiles)) return done(stale);
+      next(0);
+    });
+  });
+
+  function next(index) {
+    if (index === work.length) return nextLiveGroup(0);
+    var item = work[index];
+    var change = item.change;
+    var row = rowById(change.key);
+    function stop(error, uncertain) {
+      done({ ok: false, status: error.status, error: error.error, applied: applied,
+        completedProfiles: completedProfiles(), failed: change, uncertain: uncertain, skipped: skipped,
+        remaining: work.slice(index + 1).map(function (entry) { return entry.change; }).concat(remainingLive(0)) });
+    }
+    checkAnchor(function (error) {
+      if (error) return stop(error, false);
+      readPackTarget(item.dimension, [change.key], function (failure, before) {
+        if (failure) return stop(failure, false);
+        if (packSliderValue(row, before[change.key]) !== change.from) return stop(stale, false);
+        var values = {};
+        values[change.key] = change.to;
+        luna(PICTURE_SET,
+          { category: 'picture', dimension: packTargetDimension(item.dimension), settings: values }, function (reply) {
+            clearLunaCache();
+            if (!reply || reply.returnValue !== true) {
+              return stop(importError(409, msg('srv.lgs.refused', 'The TV did not take the change.')), true);
+            }
+            readPackTarget(item.dimension, [change.key], function (readError, after) {
+              if (readError) return stop(readError, true);
+              if (packSliderValue(row, after[change.key]) !== change.to) {
+                return stop(importError(409, msg('srv.lgs.importUnverified', 'The TV did not report the requested value after writing.')), true);
+              }
+              if (item.dimension.input === expected.input && item.dimension.pictureMode === expected.pictureMode) {
+                anchor[PACK_BATCH_KEYS.indexOf(change.key)] = change.to;
+              }
+              checkAnchor(function (anchorError) {
+                if (anchorError) return stop(anchorError, true);
+                applied.push(change);
+                next(index + 1);
+              });
+            });
+          });
+      });
+    });
+  }
+
+  function remainingLive(index) {
+    return [].concat.apply([], liveGroups.slice(index).map(function (group) { return group.liveChanges; }));
+  }
+
+  function nextLiveGroup(index) {
+    if (index === liveGroups.length) {
+      return done({ ok: true, applied: applied, skipped: skipped, restoredMode: restoredMode,
+        completedProfiles: completedProfiles() });
+    }
+    var group = liveGroups[index];
+    var target = { input: group.dimension.input, pictureMode: group.dimension.pictureMode,
+      dynamicRange: group.dimension.dynamicRange, _3dStatus: expected._3dStatus };
+    checkAnchor(function (anchorError) {
+      if (anchorError) return finish(anchorError, 0, false);
+      if (!group.liveChanges[0].switchMode) return applyLive(0, finish);
+      withTemporaryPictureMode(expected, target, function (complete) {
+        applyLive(0, complete);
+      }, function (error, at, uncertain, restoreError, verified) {
+        if (verified) restoredMode = expected.pictureMode;
+        if (error || restoreError) return finish(error, at, uncertain, restoreError, verified);
+        checkAnchor(function (failure) { finish(failure, at, uncertain); });
+      });
+    });
+
+    function finish(error, at, uncertain, restoreError, verified) {
+      if (!error && !restoreError) return nextLiveGroup(index + 1);
+      var failure = error || restoreError;
+      done({ ok: false, status: failure.status || 409, error: failure.error,
+        restoreError: restoreError && restoreError.error, restoredMode: verified ? expected.pictureMode : undefined,
+        applied: applied, skipped: skipped,
+        completedProfiles: completedProfiles(), failed: group.liveChanges[at], uncertain: uncertain,
+        remaining: group.liveChanges.slice(at + 1).concat(remainingLive(index + 1)) });
+    }
+
+    function applyLive(at, complete) {
+      if (at === group.liveChanges.length) return complete(null, at, false);
+      var change = group.liveChanges[at];
+      var row = rowById(change.key);
+      var settings = {};
+      settings[row.key] = row.type ? change.to : change.to ? row.on : row.off;
+      pictureImportPlan({ settings: settings }, target, function (current) {
+        if (!current.ok) return complete(current, at, false);
+        if (current.skipped.length) {
+          skipped.push({ key: change.key, title: change.title, profileTitle: group.title,
+            dimension: group.dimension, reason: current.skipped[0].reason });
+          return applyLive(at + 1, complete);
+        }
+        if (!current.changes.length || current.changes[0].from !== change.from) return complete(stale, at, false);
+        set(row.id, change.to, function (result) {
+          if (!result.ok) return complete(result, at, !!result.uncertain);
+          luna(PICTURE_GET, { category: 'picture' }, function (read) {
+            var error = pictureImportReadError(read, target);
+            if (error) return complete(error, at, true);
+            if (pictureImportValue(row, read.settings[row.key]) !== change.to) {
+              return complete(importError(409, msg('srv.lgs.importUnverified', 'The TV did not report the requested value after writing.')), at, true);
+            }
+            applied.push(change);
+            applyLive(at + 1, complete);
+          });
+        }, { scope: target, from: change.from, targeted: true });
+      });
+    }
+  }
+}
+
+function samePictureScope(scope, expected) {
+  return scope && scope.input === expected.input && scope.dynamicRange === expected.dynamicRange &&
+    scope._3dStatus === expected._3dStatus && scope.pictureMode === expected.pictureMode;
+}
+
+function withTemporaryPictureMode(origin, target, run, done) {
+  var selector = { input: origin.input, dynamicRange: origin.dynamicRange };
+  var restoreError = importError(409, msg('srv.lgs.packRestoreFailed', 'The original picture mode ({mode}) could not be verified. Check the TV before continuing.', { mode: origin.pictureMode }));
+  luna('com.webos.service.settings/getSystemSettingDesc', { category: 'picture', keys: ['pictureMode'] }, function (reply) {
+    var row = settingDescriptions(reply).filter(function (item) { return item.key === 'pictureMode'; })[0];
+    var desc = row && describe(row);
+    var mode = rowById('pictureMode');
+    if (!desc || !desc.visible || !desc.active || !desc.arrayExt ||
+        valueToStore(mode, target.pictureMode, desc) === undefined ||
+        valueToStore(mode, origin.pictureMode, desc) === undefined) {
+      return done(importError(409, msg('srv.lgs.packModesUnavailable', 'LG does not offer both picture modes for the current signal.')), -1, false);
+    }
+    // LG keeps the selector per input and signal. The extra pictureMode
+    // dimension from a full Picture read addresses adjustments instead.
+    luna(PICTURE_GET, { category: 'picture', dimension: selector, keys: ['pictureMode'] }, function (selected) {
+      var found = selected && selected.dimension;
+      if (!found || found.input !== selector.input || found.dynamicRange !== selector.dynamicRange ||
+          selected.returnValue !== true || !selected.settings || selected.settings.pictureMode !== origin.pictureMode) {
+        return done(importError(409, msg('srv.lgs.packModeSelector', 'The picture mode selector did not confirm the starting profile.')), -1, false);
+      }
+      luna(PICTURE_GET, { category: 'picture' }, function (read) {
+        var error = pictureImportReadError(read, origin);
+        if (error) return done(error, -1, false);
+        writeMode(target.pictureMode, function (result) {
+          if (!result || result.returnValue !== true) {
+            return restore(importError(409, msg('srv.lgs.packModeRequestFailed', 'The TV did not acknowledge the temporary picture mode change.')), -1, false);
+          }
+          verifyActivation(0);
+        });
+      });
+    });
+  });
+
+  function verifyActivation(attempt) {
+    luna(PICTURE_GET, { category: 'picture' }, function (read) {
+      if (!pictureImportReadError(read, target)) return run(restore);
+      if (attempt < 2 && !pictureImportReadError(read, origin)) {
+        return setTimeout(function () { verifyActivation(attempt + 1); }, 150);
+      }
+      restore(importError(409, msg('srv.lgs.packModeNotConfirmed', 'The TV acknowledged the switch but did not report the temporary picture mode.')), -1, false);
+    });
+  }
+
+  function writeMode(mode, cb) {
+    luna(PICTURE_SET, { category: 'picture', dimension: selector, settings: { pictureMode: mode } }, function (reply) {
+      clearLunaCache();
+      cb(reply);
+    });
+  }
+
+  function restore(error, at, uncertain) {
+    checkMode(0, false, false);
+    function checkMode(attempts, reread, settling) {
+      luna(PICTURE_GET, { category: 'picture' }, function (read) {
+        var scope = pictureImportScope(read && read.dimension);
+        if (!read || read.returnValue !== true || !scope || !read.settings ||
+            (typeof read.settings.pictureMode === 'string' && read.settings.pictureMode !== scope.pictureMode)) {
+          if (!reread) return checkMode(attempts, true, settling);
+          return done(error, at, uncertain, restoreError);
+        }
+        if (samePictureScope(scope, origin)) return done(error, at, uncertain, null, true);
+        // A user or the source may have changed the context during the lot.
+        if (!samePictureScope(scope, target)) return done(error, at, uncertain, restoreError);
+        if (settling) return setTimeout(function () { checkMode(attempts, false, false); }, 150);
+        if (attempts === 2) return done(error, at, uncertain, restoreError);
+        writeMode(origin.pictureMode, function (reply) {
+          checkMode(attempts + 1, false, reply && reply.returnValue === true);
+        });
+      });
+    }
+  }
+}
+
+function previewPictureImport(file, cb) {
+  if (file && file.format === 'glasshouse-picture-pack') return previewPicturePack(file, null, false, cb);
+  if (file && file.pack && file.pack.format === 'glasshouse-picture-pack') {
+    return previewPicturePack(file.pack, file.selectedProfiles, file.temporarySwitch === true, cb);
+  }
+  var scope = file && pictureImportScope(file.dimension);
+  if (!scope || file.format !== 'glasshouse-picture-settings' || file.version !== 1 ||
+      !file.settings || typeof file.settings !== 'object' || Array.isArray(file.settings)) {
+    return cb(importError(400, msg('srv.lgs.importFormat', 'Choose a Glasshouse Picture JSON export with a complete profile.')));
+  }
+  // Version 1 does not record LG's optional 3D dimension. Bind it at preview.
+  delete scope._3dStatus;
+  previewPictureFile(file, scope, cb);
+}
+
+function rememberPicturePreview(preview) {
+  var now = Date.now();
+  importPreviews = importPreviews.filter(function (p) { return p.expires > now; }).slice(-7);
+  var token = require('crypto').randomBytes(24).toString('hex');
+  preview.token = token;
+  preview.expires = now + 5 * 60 * 1000;
+  importPreviews.push(preview);
+  return token;
+}
+
+function previewPictureFile(file, scope, cb) {
+  pictureImportPlan(file, scope, function (plan) {
+    if (plan.ok && plan.changes.length) plan.confirmation = rememberPicturePreview({ file: file, plan: plan });
+    cb(plan);
+  });
+}
+
+function applyPictureImport(token, cb) {
+  if (importingPicture) return cb(importError(409, msg('srv.lgs.importBusy', 'A picture import is already running.')));
+  var now = Date.now();
+  importPreviews = importPreviews.filter(function (p) { return p.expires > now; });
+  var preview = importPreviews.filter(function (p) { return p.token === token; })[0];
+  var stale = importError(409, msg('srv.lgs.importStale', 'The preview expired or the settings changed. Preview the file again.'));
+  if (!preview) return cb(stale);
+  importPreviews.splice(importPreviews.indexOf(preview), 1);
+  importingPicture = true;
+  function done(result) {
+    importingPicture = false;
+    cb(result);
+  }
+  if (preview.targets) return applyPicturePack(preview, stale, done);
+  var plan = preview.plan;
+  var expected = plan.dimension;
+  var applied = [];
+  pictureImportPlan(preview.file, expected, function (current) {
+    if (!current.ok) return done(current);
+    if (JSON.stringify([current.changes, current.skipped, current.unchanged]) !==
+        JSON.stringify([plan.changes, plan.skipped, plan.unchanged])) return done(stale);
+    next(0);
+  });
+
+  function next(i) {
+    if (i === plan.changes.length) return done({ ok: true, applied: applied });
+    var change = plan.changes[i];
+    var row = rowById(change.id);
+    function stop(result, uncertain) {
+      done({ ok: false, status: result.status || 409, error: result.error, applied: applied,
+        failed: change, uncertain: uncertain, remaining: plan.changes.slice(i + 1) });
+    }
+    set(row.id, change.to, function (result) {
+      if (!result.ok) return stop(result, !!result.uncertain);
+      luna('com.webos.service.settings/getSystemSettings', { category: 'picture' }, function (read) {
+        var error = pictureImportReadError(read, expected);
+        if (error) return stop(error, true);
+        if (pictureImportValue(row, read.settings[row.key]) !== change.to) {
+          return stop(importError(409, msg('srv.lgs.importUnverified', 'The TV did not report the requested value after writing.')), true);
+        }
+        applied.push(change);
+        next(i + 1);
+      });
+    }, { scope: expected, from: change.from });
+  }
+}
+
 // desc: what the TV's settings service describes for the key, if it was asked.
 // factory: LG's default for it in the picture mode on screen, where known.
 function rowValue(r, v, desc, factory) {
@@ -834,7 +1530,8 @@ function labelFor(r, v) {
 function describe(x) {
   var vs = x.values || {};
   var range = vs.range || vs;
-  var list = vs.arrayExt || (Array.isArray(vs.array) ? vs.array.map(function (v) { return { value: v }; }) : null);
+  var list = Array.isArray(vs.arrayExt) ? vs.arrayExt.filter(function (item) { return item && item.value !== undefined; }) :
+    (Array.isArray(vs.array) ? vs.array.map(function (v) { return { value: v }; }) : null);
   var d = list ? { arrayExt: list } : { min: range.min, max: range.max, step: range.interval };
   // LG greys out a setting it cannot change now, such as Deep Colour
   // while the TV is not on an HDMI input.
@@ -1122,7 +1819,13 @@ function colourManagementState(rows, dimension) {
 // value: true or false for a switch, one of the values the TV offers for a
 // choice, a whole number in the TV's range for a number. Each is checked
 // against what the TV describes now, or the row's own where it describes none.
-function set(id, value, cb) {
+/**
+ * @param {string} id
+ * @param {any} value
+ * @param {function(Object): void} cb
+ * @param {{scope: Object, from: any, targeted?: boolean}} [pictureImport]
+ */
+function set(id, value, cb, pictureImport) {
   var r = rowById(id);
   if (!r || r.type === 'pointsData') return cb({ ok: false, error: msg('srv.lgsettings.unknown', 'Unknown setting') });
   if (r.type === 'points') return setPoint(r, value, cb);
@@ -1136,8 +1839,10 @@ function set(id, value, cb) {
   });
 
   function check(ask) {
+    if (pictureImport && r.cms) ask.keys.push('dynamicColor');
     luna('com.webos.service.settings/getSystemSettingDesc', ask, function (d) {
-      var x = d && d.results && d.results[0];
+      var descriptions = settingDescriptions(d);
+      var x = pictureImport ? descriptions.filter(function (item) { return item.key === r.key; })[0] : descriptions[0];
       var desc = x && x.key === r.key ? describe(x) : null;
       if (r.hideable && desc && !desc.visible) return cb(inactive);
       var stored = valueToStore(r, value, desc);
@@ -1155,13 +1860,24 @@ function set(id, value, cb) {
       if (r.section !== 'picture') return write(settings);
       var keys = ['pictureMode', 'pictureSettingModified'];
       if (r.perColourSystem) keys.push(r.key);
-      luna('com.webos.service.settings/getSystemSettings', { category: 'picture', keys: keys }, function (cur) {
+      var readPicture = { category: 'picture' };
+      if (!pictureImport) readPicture.keys = keys;
+      luna('com.webos.service.settings/getSystemSettings', readPicture, function (cur) {
         var now = cur && cur.settings || {};
         // As the Control tab's picture mode: Gallery holds the picture as it is.
         if (cur && cur.dimension && cur.dimension.input === 'gallery') {
           return cb({ ok: false, error: msg('srv.lgs.galleryLocked', 'The picture is locked while Gallery is on screen.') });
         }
-        if (r.modified) markAdjusted(now, settings);
+        if (pictureImport) {
+          var error = pictureImportReadError(cur, pictureImport.scope);
+          if (error) return cb(error);
+          var colour = descriptions.filter(function (item) { return item.key === 'dynamicColor'; })[0];
+          if (!pictureImportAvailable(r, desc, now, cur.dimension, colour && describe(colour)) ||
+              pictureImportValue(r, now[r.key]) !== pictureImport.from || pictureImportStored(r, value, desc) === undefined) {
+            return cb(importError(409, msg('srv.lgs.importStale', 'The preview expired or the settings changed. Preview the file again.')));
+          }
+        }
+        if (r.modified && !(pictureImport && pictureImport.targeted)) markAdjusted(now, settings);
         var kept = now[r.key];
         if (!r.perColourSystem || !kept || typeof kept !== 'object' || Array.isArray(kept)) return write(settings);
         // Kept for each colour system: LG's menu changes only the entry for
@@ -1183,13 +1899,16 @@ function set(id, value, cb) {
   function write(settings) {
     var payload = { category: r.category, settings: settings };
     if (r.perApp) payload.current_app = true;
-    luna('com.webos.service.settings/setSystemSettings', payload, function (res) {
+    if (pictureImport && pictureImport.targeted) payload.dimension = packTargetDimension(pictureImport.scope);
+    luna(PICTURE_SET, payload, function (res) {
       clearLunaCache();
       if (res && res.returnValue) {
         remember(r, value);
         return cb({ ok: true });
       }
-      cb({ ok: false, error: msg('srv.lgs.refused', 'The TV did not take the change.') });
+      var refused = { ok: false, error: msg('srv.lgs.refused', 'The TV did not take the change.') };
+      if (pictureImport) return cb({ ok: false, error: refused.error, uncertain: !res || res.returnValue !== false });
+      cb(refused);
     });
   }
 }
@@ -1385,6 +2104,8 @@ module.exports = {
   init: init,
   collect: collect,
   exportPicture: exportPicture,
+  previewPictureImport: previewPictureImport,
+  applyPictureImport: applyPictureImport,
   set: set,
   resetPicture: resetPicture,
   resetWhiteBalance: resetWhiteBalance,

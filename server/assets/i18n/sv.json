@@ -2037,7 +2037,7 @@
  "pic.cms.yellow": {"from": "Yellow", "text": "Gul"},
  "pic.colour": {"from": "Colour", "text": "Färg"},
  "pic.export": {"from": "Export JSON", "text": "Exportera JSON"},
- "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored.", "text": "Laddar ner de nuvarande bildinställningarna som JSON utan att ändra dem. Den här filen kan inte återställas."},
+ "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them.", "text": "Laddar ner de nuvarande bildinställningarna som JSON utan att ändra dem."},
  "pic.exportTitle": {"from": "Export current settings", "text": "Exportera nuvarande inställningar"},
  "pic.group.export": {"from": "Export", "text": "Exportera"},
  "pic.input.apps": {"from": "apps", "text": "appar"},

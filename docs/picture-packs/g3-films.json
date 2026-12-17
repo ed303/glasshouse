@@ -1,0 +1,69 @@
+{
+  "format": "glasshouse-picture-pack",
+  "version": 1,
+  "id": "lg-g3-films",
+  "revision": 1,
+  "title": "G3 Films webOS",
+  "source": {
+    "title": "LG OLEDs 2023–2025 Optimized Settings",
+    "revision": "19.6",
+    "credits": [
+      "P40L0",
+      "Aesop"
+    ],
+    "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947"
+  },
+  "profiles": [
+    {
+      "id": "webos-sdr-filmmaker",
+      "title": "G3 Films SDR Filmmaker",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "sdr",
+        "mode": "filmmaker"
+      },
+      "settings": {
+        "contrast": 85,
+        "brightness": 49,
+        "color": 55
+      }
+    },
+    {
+      "id": "webos-hdr-cinema",
+      "title": "G3 Films HDR Cinema",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "hdr",
+        "mode": "cinema"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 49,
+        "color": 50
+      }
+    },
+    {
+      "id": "webos-dolby-vision-vivid",
+      "title": "G3 Films Dolby Vision Vivid",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "dolbyVision",
+        "mode": "vivid"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 46,
+        "color": 48
+      }
+    }
+  ]
+}

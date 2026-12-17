@@ -755,9 +755,39 @@
       <div class="prot-row">
         <div class="prot-main">
           <div class="prot-title" data-t="pic.exportTitle">Export current settings</div>
-          <div class="prot-desc" data-t="pic.exportDesc">Downloads the current picture settings as JSON without changing them. This file cannot be restored.</div>
+          <div class="prot-desc" data-t="pic.exportDesc">Downloads the current picture settings as JSON without changing them.</div>
         </div>
         <div class="prot-status"><button type="button" class="pill idle" id="pic-export" onclick="downloadPicture()" data-t="pic.export">Export JSON</button></div>
+      </div>
+    </div>
+    <div id="pic-import" hidden>
+      <div class="pv-sec pic-sec" data-t="pic.importTitle">Import picture settings</div>
+      <div class="prot-table">
+        <div class="prot-row">
+          <div class="prot-main">
+            <label class="prot-title" for="pic-import-file" data-t="pic.importFile">Picture JSON file</label>
+            <div class="prot-desc" data-t="pic.importDesc">Choose a Glasshouse export or picture pack to preview the changes.</div>
+            <input id="pic-import-file" type="file" accept=".json,application/json" onchange="previewPictureImport(this)">
+            <fieldset id="pic-pack" hidden>
+              <legend data-t="pic.packProfiles">Pack profiles</legend>
+              <div id="pic-pack-profiles"></div>
+              <div>
+                <label>
+                  <input type="checkbox" id="pic-pack-temporary-switch" onchange="previewPicturePackSelection()">
+                  <span data-t="pic.packTemporarySwitch">Temporarily switch picture modes on the current input and signal</span>
+                </label>
+              </div>
+              <button type="button" class="pill idle" onclick="selectAllPicturePackProfiles()" data-t="pic.packSelectAll">Select all profiles</button>
+              <button type="button" class="pill idle" onclick="previewPicturePackSelection()" data-t="pic.packPreview">Preview selected profiles</button>
+            </fieldset>
+            <p id="pic-import-status" role="status" hidden></p>
+            <ul id="pic-import-diff" hidden></ul>
+            <div id="pic-import-actions" hidden>
+              <button type="button" class="pill idle" id="pic-import-apply" onclick="applyPictureImport()"></button>
+              <button type="button" class="pill idle" onclick="cancelPictureImport()" data-t="common.cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

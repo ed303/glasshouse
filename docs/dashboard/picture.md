@@ -45,7 +45,52 @@ as LG's menu asks for the calibrator's PIN first.
 
 ## Export current settings
 
-On the web dashboard, **Export JSON** downloads the picture settings for what is on screen now, as the TV reports them, including aspect ratio, Just Scan and TruMotion for that app or input. Nothing on the TV changes. The file is for keeping or comparing; it cannot be loaded back.
+On the web dashboard, **Export JSON** downloads the picture settings for what is on screen now, as the TV reports them, including aspect ratio, Just Scan and TruMotion for that app or input. Nothing on the TV changes. Keep the file for comparison or to import supported adjustments later.
+
+## Import picture settings
+
+On the web dashboard with controls enabled, choose a **Picture JSON file**.
+The file must be a Glasshouse Picture export for the input, picture mode and
+signal currently shown (for example, HDMI 4, Cinema, SDR). The dashboard
+lists the current and proposed values, and explains which settings it skipped.
+**Apply changes** confirms the preview. The preview expires after five minutes
+or after it has been used. **Cancel** clears it.
+
+The import covers available single-value adjustments of the active picture
+mode, such as brightness, contrast, colour and two-point white balance. It
+skips mode selectors, settings shared between profiles, app-specific
+adjustments (aspect ratio, Just Scan and TruMotion), Video Range, and the
+multipoint white balance method and points. Gallery and modes locked by an
+ISF calibration are refused.
+
+If the profile or its values change after the preview, preview the file again.
+If a change is refused or cannot be verified while applying, the import stops
+and lists the adjustments it verified and those it did not attempt. Export
+before applying if you want to keep a record of the previous values.
+
+### Apply a G3 Picture pack
+
+[G3 Apps webOS](../picture-packs/g3-apps-webos.json) groups five modes
+across SDR, HDR10 and Dolby Vision for webOS apps.
+[G3 HDMI 1](../picture-packs/g3-hdmi1.json) groups four film and game
+profiles. Open HDMI 1 before previewing it. Portable packs such as
+[G3 films and games](../picture-packs/g3-films-jeux-19.6.json) bind
+their HDMI profiles to the port open at preview. Choose the JSON in
+**Import picture settings** on a G3 and uncheck any profiles you want to skip. The preview groups the changes
+by selected profile, with its input, mode and signal. One click on
+**Apply selected profiles** confirms the whole preview.
+
+The batch writes the supported sliders directly to each selected profile.
+Choices such as gamma, colour gamut and noise reduction need a live check
+in the target mode. To include inactive modes on the current input and
+signal, enable **Temporarily switch picture modes on the current input
+and signal**. The preview identifies choices that will be checked after
+switching and choices waiting for another signal. The switch and restore
+happen after confirmation.
+
+For HDMI profiles, first open the HDMI port you want to target. Record
+previous settings before applying. If an adjustment is refused, Glasshouse
+stops, attempts to return from a temporary mode, and reports what it verified.
 
 ## What each TV shows
 

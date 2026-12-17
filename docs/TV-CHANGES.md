@@ -1,5 +1,22 @@
 # What the dashboard changes on the TV
 
+## Picture settings import
+
+A Picture export import reads and changes eligible settings of the active
+mode. It uses the same service as the existing Picture controls and marks
+the mode as adjusted when LG does so for that control.
+
+A G3 pack batch reads LG's model and the settings of selected profiles.
+It writes supported scalar sliders to the exact input and picture mode
+from the preview and reads the values back. A fixed-port HDMI pack requires
+that port to be on screen at preview. For eligible choices it
+checks what LG offers in the target mode before writing. If the temporary
+switch is enabled, it checks the picture mode selector for the active
+input and signal, writes that selector and verifies the return to the
+original mode, including on an error path.
+If the source changed or the original mode could not be verified, it
+stops and reports the failed restoration.
+
 ## Audio capabilities and DTS forwarding
 
 The Audio tabs read LG's capability, settings and ARC services, the current

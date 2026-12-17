@@ -1,0 +1,165 @@
+{
+  "format": "glasshouse-picture-pack",
+  "version": 1,
+  "id": "lg-g3-apps-webos",
+  "revision": 1,
+  "title": "LG G3 · Apps webOS",
+  "source": {
+    "title": "LG OLEDs 2023–2025 Optimized Settings",
+    "revision": "19.6",
+    "credits": [
+      "P40L0",
+      "Aesop"
+    ],
+    "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
+    "adaptation": "Regroupe les trois profils webOS de la feuille 19.6 et les deux adaptations HDR Filmmaker et Dolby Vision Cinéma."
+  },
+  "profiles": [
+    {
+      "id": "webos-sdr-filmmaker",
+      "title": "SDR · Filmmaker",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "sdr",
+        "mode": "filmmaker"
+      },
+      "settings": {
+        "contrast": 85,
+        "brightness": 49,
+        "color": 55,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "gamma": "medium",
+        "peakBrightness": "off",
+        "dynamicContrast": "off",
+        "colorGamut": "auto",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true
+      }
+    },
+    {
+      "id": "webos-hdr-cinema",
+      "title": "HDR10 · Cinéma",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "hdr",
+        "mode": "cinema"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 49,
+        "color": 50,
+        "backlight": 100,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "gamma": "medium",
+        "peakBrightness": "high",
+        "dynamicContrast": "off",
+        "colorGamut": "auto",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off",
+        "hdrDynamicToneMapping": "on"
+      }
+    },
+    {
+      "id": "webos-hdr-filmmaker-films",
+      "title": "HDR10 · Filmmaker",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "hdr",
+        "mode": "filmmaker"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 49,
+        "color": 50,
+        "backlight": 100,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "peakBrightness": "high",
+        "dynamicContrast": "off",
+        "colorGamut": "auto",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off"
+      }
+    },
+    {
+      "id": "webos-dolby-vision-vivid",
+      "title": "Dolby Vision · Vif",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "dolbyVision",
+        "mode": "vivid"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 46,
+        "color": 48,
+        "backlight": 100,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "gamma": "medium",
+        "peakBrightness": "high",
+        "dynamicContrast": "off",
+        "colorGamut": "native",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off"
+      }
+    },
+    {
+      "id": "webos-dolby-vision-cinema-films",
+      "title": "Dolby Vision · Cinéma",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "dolbyVision",
+        "mode": "cinema"
+      },
+      "settings": {
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "dynamicContrast": "off",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off"
+      }
+    }
+  ]
+}

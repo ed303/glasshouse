@@ -10493,8 +10493,8 @@
     "from": "Export JSON"
   },
   "pic.exportDesc": {
-    "text": "Preuzima trenutna podešavanja slike kao JSON bez njihovog menjanja. Ova datoteka se ne može vratiti.",
-    "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."
+    "text": "Preuzima trenutna podešavanja slike kao JSON bez njihovog menjanja.",
+    "from": "Downloads the current picture settings as JSON without changing them."
   },
   "pic.exportTitle": {
     "text": "Izvezi trenutna podešavanja",

@@ -94,6 +94,273 @@ async function downloadPicture() {
   }
 }
 
+let pictureImportConfirmation = null;
+let pictureImportPack = null;
+
+function clearPicturePreview() {
+  pictureImportConfirmation = null;
+  q('pic-import-actions').hidden = true;
+  pictureImportResult('', []);
+}
+
+function clearPictureImport() {
+  clearPicturePreview();
+  pictureImportPack = null;
+  q('pic-import-file').value = '';
+  q('pic-pack-profiles').textContent = '';
+  q('pic-pack-temporary-switch').checked = false;
+  q('pic-pack').hidden = true;
+}
+
+function cancelPictureImport() {
+  if (pictureImportPack) clearPicturePreview();
+  else clearPictureImport();
+}
+
+function picturePackScope(dim) {
+  return JSON.stringify([dim.input, dim.pictureMode, dim.dynamicRange, dim._3dStatus || null]);
+}
+
+function picturePackProfileStatus(entry) {
+  if (!entry.checkbox.checked) return t('pic.packExcluded', 'Excluded');
+  if (pictureImportPack.applied.has(entry.id)) return t('pic.packApplied', 'Applied in this session');
+  if (entry.active) return t('pic.packActive', 'Active');
+  return entry.planned ? t('pic.packPlanned', 'Included in the preview') : t('pic.packSelected', 'Selected');
+}
+
+function showPicturePackProfiles(profiles, groups) {
+  const pack = pictureImportPack;
+  if (!pack.entries.length) {
+    const list = q('pic-pack-profiles');
+    pack.entries = profiles.map(profile => {
+      const row = document.createElement('div');
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = profile.selected;
+      checkbox.addEventListener('change', previewPicturePackSelection);
+      label.appendChild(checkbox);
+      const title = document.createElement('span');
+      title.textContent = profile.title;
+      label.appendChild(title);
+      row.appendChild(label);
+      const status = document.createElement('span');
+      status.className = 'prot-desc';
+      row.appendChild(status);
+      list.appendChild(row);
+      return { id: profile.id, checkbox, status, active: profile.active };
+    });
+  }
+  pack.entries.forEach(entry => {
+    const profile = profiles.find(row => row.id === entry.id);
+    entry.active = profile.active;
+    entry.planned = groups.some(group => group.id === entry.id);
+    entry.checkbox.checked = profile.selected;
+    entry.status.textContent = ' · ' + picturePackProfileStatus(entry);
+  });
+  q('pic-pack').hidden = false;
+}
+
+function lockPictureImport(locked) {
+  q('pic-import-file').disabled = locked;
+  q('pic-pack').disabled = locked;
+}
+
+function selectAllPicturePackProfiles() {
+  if (!pictureImportPack || q('pic-import-file').disabled) return;
+  pictureImportPack.entries.forEach(entry => { entry.checkbox.checked = true; });
+  previewPicturePackSelection();
+}
+
+async function previewPicturePackSelection() {
+  if (!pictureImportPack || q('pic-import-file').disabled) return;
+  const pack = pictureImportPack;
+  const selectedProfiles = pack.entries.filter(entry => entry.checkbox.checked).map(entry => entry.id);
+  lockPictureImport(true);
+  try {
+    await showPictureImportPreview({ pack: pack.file, selectedProfiles,
+      temporarySwitch: q('pic-pack-temporary-switch').checked });
+  } catch (e) {
+    pictureImportResult(e.message, []);
+  } finally {
+    lockPictureImport(false);
+  }
+}
+
+function pictureImportResult(message, lines) {
+  const status = q('pic-import-status');
+  status.textContent = message;
+  status.hidden = !message;
+  const list = q('pic-import-diff');
+  list.textContent = '';
+  lines.forEach(line => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    list.appendChild(item);
+  });
+  list.hidden = !lines.length;
+}
+
+function pictureImportChange(change) {
+  const display = value => {
+    if (typeof value === 'number' && change.key === 'colorTemperature') return lgsNumber(-50, value, 'temperature');
+    if (typeof value === 'number' && change.key === 'tint') return lgsNumber(-50, value, 'tint');
+    return value === true ? t('common.on', 'On') : value === false ? t('common.off', 'Off') : String(value);
+  };
+  return t('pic.importChange', '{setting}: {before} → {after}',
+    { setting: change.title, before: display(change.from), after: display(change.to) });
+}
+
+async function pictureImportRequest(action, data) {
+  const response = await fetch(api('/api/picture/import/' + action), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+  return response.json();
+}
+
+function pictureImportSkip(row) {
+  const reasons = {
+    outside: () => t('pic.importOutside', 'outside the supported picture adjustments'),
+    unavailable: () => t('pic.importUnavailable', 'unavailable in this picture profile'),
+    value: () => t('pic.importValue', 'unsupported value'),
+    signal: () => t('pic.packWaitSignal', 'waiting for a {signal} signal', { signal: pictureRange(row.dimension.dynamicRange) }),
+    input: () => t('pic.packWaitInput', 'open the matching input'),
+    switchDisabled: () => t('pic.packSwitchDisabled', 'temporary switch disabled')
+  };
+  return t('pic.importSkipped', '{setting}: skipped ({reason})',
+    { setting: row.title || row.key, reason: reasons[row.reason]() });
+}
+
+function pictureImportLines(plan) {
+  const lines = plan.changes.map(pictureImportChange);
+  (plan.liveChanges || []).forEach(change => lines.push(change.switchMode
+    ? t('pic.packConditionalSwitch', '{change} (check after switching modes)', { change: pictureImportChange(change) })
+    : t('pic.packConditionalActive', '{change} (check availability before writing)', { change: pictureImportChange(change) })));
+  plan.skipped.forEach(row => lines.push(pictureImportSkip({ ...row, dimension: plan.dimension })));
+  return lines;
+}
+
+function pictureImportScopeLabel(dim) {
+  return t('pic.importProfile', '{input} · {mode} · {range}',
+    { input: pictureInput(dim, lastPictureInputs), mode: dim.pictureMode, range: pictureRange(dim.dynamicRange) });
+}
+
+function showPictureBatchPreview(result) {
+  const lines = [];
+  result.batchProfiles.forEach(group => {
+    const target = group.title + ' · ' + pictureImportScopeLabel(group.dimension);
+    const changes = pictureImportLines(group);
+    if (!changes.length) changes.push(t('pic.packNoProfileChanges', 'No changes'));
+    changes.forEach(change => lines.push(target + ' · ' + change));
+  });
+  const conditional = result.batchProfiles.some(group => (group.liveChanges || []).length ||
+    group.skipped.some(row => row.reason === 'signal' || row.reason === 'input' || row.reason === 'switchDisabled'));
+  let message = result.confirmation ? t('pic.packReview', 'Review the changes for the selected profiles before applying.')
+    : t('pic.packNothing', 'No supported changes for the selected profiles.');
+  if (conditional) {
+    message = result.confirmation
+      ? t('pic.packApplyAvailable', 'After confirmation, Glasshouse applies each setting if the target mode allows it.')
+      : t('pic.packNoneAvailable', 'No changes available in the current context.');
+    if (result.batchProfiles.some(group => group.skipped.some(row => row.reason === 'signal' || row.reason === 'input'))) {
+      message += ' ' + t('pic.packPreviewAgain', 'For settings that are waiting, open the matching input and signal, then preview again.');
+    }
+  }
+  pictureImportResult(message, lines);
+  q('pic-import-apply').textContent = t('pic.packApply', 'Apply selected profiles');
+}
+
+async function showPictureImportPreview(data) {
+  clearPicturePreview();
+  pictureImportResult(t('pic.importReading', 'Checking the picture settings…'), []);
+  const result = await pictureImportRequest('preview', data);
+  if (pictureImportPack && result.packProfiles) {
+    showPicturePackProfiles(result.packProfiles, result.batchProfiles || []);
+    if (result.dimension) pictureImportPack.scope = picturePackScope(result.dimension);
+  }
+  if (!result.ok) throw new Error(result.error);
+  if (result.batchProfiles) {
+    showPictureBatchPreview(result);
+  } else {
+    const profile = pictureImportScopeLabel(result.dimension);
+    const message = result.confirmation ? t('pic.importReview', 'Review the changes for {profile} before applying.', { profile })
+      : t('pic.importNothing', 'No supported values to change for {profile}.', { profile });
+    pictureImportResult(message, pictureImportLines(result));
+    q('pic-import-apply').textContent = t('pic.importApply', 'Apply changes');
+  }
+  pictureImportConfirmation = result.confirmation || null;
+  q('pic-import-actions').hidden = !pictureImportConfirmation;
+}
+
+async function previewPictureImport(input) {
+  if (!input.files.length || input.disabled) return;
+  const file = input.files[0];
+  clearPictureImport();
+  lockPictureImport(true);
+  try {
+    let data;
+    try {
+      if (file.size > 65536) throw new Error();
+      data = JSON.parse(await file.text());
+    } catch (e) {
+      throw new Error(t('pic.importBadFile', 'Choose a valid JSON file no larger than 64 KiB.'));
+    }
+    if (data && data.format === 'glasshouse-picture-pack') {
+      pictureImportPack = { file: data, entries: [], applied: new Set(), scope: null };
+    }
+    await showPictureImportPreview(data);
+  } catch (e) {
+    pictureImportResult(e.message, []);
+  } finally {
+    lockPictureImport(false);
+  }
+}
+
+async function applyPictureImport() {
+  if (!pictureImportConfirmation || !pictureWritable) return;
+  const confirmation = pictureImportConfirmation;
+  pictureImportConfirmation = null;
+  q('pic-import-actions').hidden = true;
+  const pack = pictureImportPack;
+  lockPictureImport(true);
+  pictureImportResult(t('pic.importApplying', 'Applying picture settings…'), []);
+  try {
+    const result = await pictureImportRequest('apply', { confirmation });
+    if (pack) {
+      (result.completedProfiles || []).forEach(id => pack.applied.add(id));
+      pack.entries.forEach(entry => {
+        entry.status.textContent = ' · ' + picturePackProfileStatus(entry);
+      });
+    }
+    const inProfile = (change, text) => change.profileTitle ? change.profileTitle + ' · ' + text : text;
+    const lines = (result.applied || []).map(change => inProfile(change,
+      t('pic.importAppliedRow', 'Applied: {change}', { change: pictureImportChange(change) })));
+    if (result.failed) {
+      lines.push(inProfile(result.failed, result.uncertain
+        ? t('pic.importUncertain', '{setting}: check the value on the TV.', { setting: result.failed.title })
+        : t('pic.importFailedRow', '{setting}: change refused.', { setting: result.failed.title })));
+    }
+    (result.remaining || []).forEach(change => lines.push(inProfile(change,
+      t('pic.importRemaining', '{setting}: not attempted.', { setting: change.title }))));
+    (result.skipped || []).forEach(row => lines.push(inProfile(row, pictureImportSkip(row))));
+    if (result.restoredMode) {
+      lines.push(t('pic.packModeRestored', 'Original picture mode verified: {mode}', { mode: result.restoredMode }));
+    }
+    if (result.restoreError) {
+      if (pack) pack.scope = null;
+      if (result.restoreError !== result.error) lines.push(result.restoreError);
+    }
+    const message = result.ok ? (lines.length && !(result.applied || []).length
+      ? t('pic.packNothing', 'No supported changes for the selected profiles.')
+      : t('pic.importApplied', 'Picture settings applied and verified.')) : result.error;
+    pictureImportResult(message, lines);
+  } catch (e) {
+    pictureImportResult(t('pic.importLost', 'The result could not be read. Check the current values before previewing again.'), []);
+  } finally {
+    lockPictureImport(false);
+    if (activeTab === 'picture') loadPicture(false);
+  }
+}
+
 // The tab is shown only where the TV offers picture settings, as the Game tab
 // is only where it has a Game Optimizer.
 async function checkPictureTab() {
@@ -110,6 +377,8 @@ function setPictureAvailable(on) {
 function renderPicture(d, fromPoll) {
   setPictureAvailable(d.available !== false);
   if (d.available === false) return;
+  if (d.writable && pictureImportPack && pictureImportPack.scope && d.dimension &&
+      pictureImportPack.scope !== picturePackScope(d.dimension)) previewPicturePackSelection();
   // A poll that finds nothing new leaves the page alone, and one that does
   // waits while a control is in use, so a slider is not redrawn under a drag.
   const shown = JSON.stringify([d.rows, d.dimension, d.writable]);
@@ -123,6 +392,10 @@ function renderPicture(d, fromPoll) {
   const rows = d.rows || [];
   // Shown once the settings are on the page, not alone while they load.
   if (q('pic-export-table')) q('pic-export-table').hidden = !rows.length;
+  if (q('pic-import')) {
+    if (!d.writable && pictureImportConfirmation) clearPictureImport();
+    q('pic-import').hidden = !d.writable;
+  }
   // Reset only where it would change something the tab shows, and can.
   if (q('pic-reset-row')) q('pic-reset-row').hidden = !d.writable || !rows.some(r => r.def !== undefined);
   const mode = rows.find(r => r.id === 'pictureMode');

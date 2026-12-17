@@ -5,6 +5,31 @@ the checks exist because a mistake of that kind once reached a release, or
 could have without anyone noticing: the TV gives little feedback when
 something is wrong, and Home Assistant and the TV's own browser fail quietly.
 
+## Picture import offline tests
+
+Run `node test/run-all.js picture lgsettings` for the Picture and LG settings
+suites. The import server suite exercises the HTTP guards and simulates Luna
+reads and writes. It covers the read-only preview, supported and skipped values,
+one-use confirmation, stale profiles, concurrent imports and partial results.
+The import UI suite runs the web handlers with a simulated DOM and verifies
+preview, cancel, confirmation, and failure reporting. Both suites load the
+actual G3 Films SDR Filmmaker pack. The server tests cover the model check,
+input, signal and mode mismatch, one-use confirmation, and a change of input
+after preview. The pack tests simulate SDR, HDR and Dolby Vision and
+verify one confirmation across multiple addressed profiles, exclusion of
+unchecked targets, stale values, ambiguous addresses and stopping after
+an unverified or misdirected write. The films and games pack also exercises
+extended sliders, a missing optional setting, a stale inactive value and
+the SDR panel brightness preference. The browser test checks the group
+preview, selection changes, one confirmation and LG's labels for signed
+tint and colour temperature values. The temporary-mode cases check the
+disabled default, a read-only preview, waiting for another signal,
+verification of the mode selector’s input and signal before a switch, return
+after a successful or refused write, and an unverified return without
+switching a different signal. The separate webOS and HDMI 1 packs exercise
+all profile targets, refusal on another HDMI port and invalidation when
+the port changes after preview.
+
 ## On every pull request
 
 `test-process-owners.js` checks WebAppMgr renderer IDs, shared processes,

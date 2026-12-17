@@ -2034,7 +2034,7 @@
  "pic.cms.yellow": {"text": "Vàng", "from": "Yellow"},
  "pic.colour": {"text": "Màu sắc", "from": "Colour"},
  "pic.export": {"text": "Xuất JSON", "from": "Export JSON"},
- "pic.exportDesc": {"text": "Tải xuống các cài đặt hình ảnh hiện tại dưới dạng tệp JSON mà không làm thay đổi chúng. Tệp này không thể dùng để khôi phục lại.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "Tải xuống các cài đặt hình ảnh hiện tại dưới dạng tệp JSON mà không làm thay đổi chúng.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "Xuất cài đặt hiện tại", "from": "Export current settings"},
  "pic.group.export": {"text": "Xuất", "from": "Export"},
  "pic.input.apps": {"text": "ứng dụng", "from": "apps"},

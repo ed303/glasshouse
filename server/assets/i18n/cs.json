@@ -2435,7 +2435,7 @@
  "pic.defaultOption": {"from": "{value} (default)", "text": "{value} (výchozí)"},
  "pic.defaultSet": {"from": "Put back LG’s default", "text": "Obnovit výchozí hodnotu LG"},
  "pic.export": {"from": "Export JSON", "text": "Stáhnout JSON"},
- "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored.", "text": "Stáhne aktuální nastavení obrazu ve formátu JSON. Nastavení se tím nezmění. Soubor nelze použít k obnovení nastavení."},
+ "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them.", "text": "Stáhne aktuální nastavení obrazu ve formátu JSON. Nastavení se tím nezmění."},
  "pic.exportTitle": {"from": "Export current settings", "text": "Export aktuálního nastavení"},
  "pic.group.export": {"from": "Export", "text": "Export"},
  "pic.group.reset": {"from": "Reset", "text": "Výchozí nastavení"},

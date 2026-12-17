@@ -521,7 +521,7 @@
  "home.tv.takeOverDesc": {"text": "Wenn alle Tuner belegt sind, wird ein Tuner auf den gewünschten Sender umgeschaltet, um den Stream zu starten.", "from": "When every tuner is busy, a tuner is switched to the requested channel to start the stream."},
  "home.tv.bad.tuner": {"text": "Adresse des Receivers eingeben, zum Beispiel 192.168.1.10.", "from": "Enter the tuner’s address, like 192.168.1.10."},
  "pic.export": {"text": "JSON exportieren", "from": "Export JSON"},
- "pic.exportDesc": {"text": "Lädt die aktuellen Bildeinstellungen als JSON herunter, ohne sie zu ändern. Diese Datei kann nicht wiederhergestellt werden.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "Lädt die aktuellen Bildeinstellungen als JSON herunter, ohne sie zu ändern.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "Aktuelle Einstellungen exportieren", "from": "Export current settings"},
  "pic.group.export": {"text": "Exportieren", "from": "Export"},
  "srv.home.launcher.noneChosen": {"text": "Kein Launcher ist an der Stelle von Home.", "from": "No launcher is in Home's place."},

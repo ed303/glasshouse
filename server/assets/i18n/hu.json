@@ -763,7 +763,7 @@
  "phone.tls.note": {"text": "Csak ha a bróker erre be van állítva. Általában a 8883-as porton.", "from": "Only if your broker is set up for it. Usually on port 8883."},
  "phone.unreachable": {"text": "A TV nem érhető el. Ellenőrizze, hogy a telefon ugyanazon a hálózaton van-e.", "from": "Could not reach the TV. Check your phone is on the same network."},
  "pic.export": {"text": "JSON exportálása", "from": "Export JSON"},
- "pic.exportDesc": {"text": "Letölti a jelenlegi képbeállításokat JSON formátumban, módosítás nélkül. Ez a fájl nem állítható vissza.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "Letölti a jelenlegi képbeállításokat JSON formátumban, módosítás nélkül.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "Jelenlegi beállítások exportálása", "from": "Export current settings"},
  "pic.group.export": {"text": "Exportálás", "from": "Export"},
  "pv.connectivity.active": {"text": "Online · Szimuláció bekapcsolva", "from": "Online · simulation enabled"},

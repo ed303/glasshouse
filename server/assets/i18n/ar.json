@@ -876,7 +876,7 @@
  "phone.tls.note": {"text": "فعّله فقط إذا كان الوسيط مهيأً لذلك (عادةً على المنفذ 8883).", "from": "Only if your broker is set up for it. Usually on port 8883."},
  "phone.unreachable": {"text": "تعذر الوصول إلى التلفاز. تأكد أن هاتفك متصل بنفس الشبكة.", "from": "Could not reach the TV. Check your phone is on the same network."},
  "pic.export": {"text": "تصدير JSON", "from": "Export JSON"},
- "pic.exportDesc": {"text": "ينزّل إعدادات الصورة الحالية بصيغة JSON دون تغييرها. لا يمكن استعادة هذا الملف.", "from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored."},
+ "pic.exportDesc": {"text": "ينزّل إعدادات الصورة الحالية بصيغة JSON دون تغييرها.", "from": "Downloads the current picture settings as JSON without changing them."},
  "pic.exportTitle": {"text": "تصدير الإعدادات الحالية", "from": "Export current settings"},
  "pic.group.export": {"text": "تصدير", "from": "Export"},
  "pv.connectivity.active": {"text": "متصل · المحاكاة مفعّلة", "from": "Online · simulation enabled"},

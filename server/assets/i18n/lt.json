@@ -2636,7 +2636,7 @@
  "pic.defaultOption": {"from": "{value} (default)", "text": "{value} (numatytoji)"},
  "pic.defaultSet": {"from": "Put back LG’s default", "text": "Grąžinti LG numatytąją"},
  "pic.export": {"from": "Export JSON", "text": "Eksportuoti JSON"},
- "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them. This file cannot be restored.", "text": "Atsisiunčia dabartinius vaizdo nustatymus JSON formatu jų nekeičiant. Šio failo atkurti negalima."},
+ "pic.exportDesc": {"from": "Downloads the current picture settings as JSON without changing them.", "text": "Atsisiunčia dabartinius vaizdo nustatymus JSON formatu jų nekeičiant."},
  "pic.exportTitle": {"from": "Export current settings", "text": "Eksportuoti dabartinius nustatymus"},
  "pic.group.export": {"from": "Export", "text": "Eksportas"},
  "pic.group.reset": {"from": "Reset", "text": "Atkūrimas"},

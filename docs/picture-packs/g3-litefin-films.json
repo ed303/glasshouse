@@ -1,0 +1,73 @@
+{
+  "format": "glasshouse-picture-pack",
+  "version": 1,
+  "id": "lg-g3-litefin-films",
+  "revision": 1,
+  "title": "LG G3 · Films Litefin HDR Filmmaker et Dolby Vision Cinéma",
+  "source": {
+    "title": "LG OLEDs 2023–2025 Optimized Settings",
+    "revision": "19.6",
+    "credits": [
+      "P40L0",
+      "Aesop"
+    ],
+    "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
+    "adaptation": "Variante pour les modes utilisés dans Litefin sur la G3. Les réglages Films HDR sont adaptés à HDR Filmmaker. Dolby Vision Cinéma reprend des réglages de couleur, de clarté et de mouvement en conservant ses valeurs actuelles de luminosité, de niveau de noir et de gamme."
+  },
+  "profiles": [
+    {
+      "id": "webos-hdr-filmmaker-films",
+      "title": "G3 Litefin · Films HDR Filmmaker",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "hdr",
+        "mode": "filmmaker"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 49,
+        "color": 50,
+        "backlight": 100,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "peakBrightness": "high",
+        "dynamicContrast": "off",
+        "colorGamut": "auto",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off"
+      }
+    },
+    {
+      "id": "webos-dolby-vision-cinema-films",
+      "title": "G3 Litefin · Films Dolby Vision Cinéma",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "webos-app",
+        "signal": "dolbyVision",
+        "mode": "cinema"
+      },
+      "settings": {
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "dynamicContrast": "off",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off"
+      }
+    }
+  ]
+}
