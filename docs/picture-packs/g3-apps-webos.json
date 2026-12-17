@@ -3,7 +3,7 @@
   "version": 1,
   "id": "lg-g3-apps-webos",
   "revision": 1,
-  "title": "LG G3 · Apps webOS",
+  "title": "LG G3 · webOS Apps",
   "source": {
     "title": "LG OLEDs 2023–2025 Optimized Settings",
     "revision": "19.6",
@@ -12,7 +12,7 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Regroupe les trois profils webOS de la feuille 19.6 et les deux adaptations HDR Filmmaker et Dolby Vision Cinéma."
+    "adaptation": "Combines the three webOS profiles from sheet 19.6 with adaptations for HDR Filmmaker and Dolby Vision Cinema."
   },
   "profiles": [
     {
@@ -46,7 +46,7 @@
     },
     {
       "id": "webos-hdr-cinema",
-      "title": "HDR10 · Cinéma",
+      "title": "HDR10 · Cinema",
       "target": {
         "modelFamilies": [
           "G3"
@@ -108,7 +108,7 @@
     },
     {
       "id": "webos-dolby-vision-vivid",
-      "title": "Dolby Vision · Vif",
+      "title": "Dolby Vision · Vivid",
       "target": {
         "modelFamilies": [
           "G3"
@@ -139,7 +139,7 @@
     },
     {
       "id": "webos-dolby-vision-cinema-films",
-      "title": "Dolby Vision · Cinéma",
+      "title": "Dolby Vision · Cinema",
       "target": {
         "modelFamilies": [
           "G3"

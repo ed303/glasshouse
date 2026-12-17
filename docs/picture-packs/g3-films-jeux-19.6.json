@@ -3,7 +3,7 @@
   "version": 1,
   "id": "lg-g3-films-jeux-19-6",
   "revision": 3,
-  "title": "LG G3 · Films et jeux (feuille 19.6)",
+  "title": "LG G3 · Movies and Gaming (sheet 19.6)",
   "source": {
     "title": "LG OLEDs 2023–2025 Optimized Settings",
     "revision": "19.6",
@@ -12,7 +12,7 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Valeurs de l’image fournie. Les variantes console et PC identiques sont regroupées par mode et signal. La luminosité OLED SDR reste au choix de chacun."
+    "adaptation": "Based on the supplied settings sheet. Console and PC variants with identical settings are grouped by mode and signal. SDR OLED pixel brightness is a personal preference."
   },
   "profiles": [
     {
@@ -109,7 +109,7 @@
     },
     {
       "id": "hdmi-films-hdr-cinema",
-      "title": "G3 HDMI · Films HDR Cinema",
+      "title": "G3 HDMI · HDR Cinema (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -141,7 +141,7 @@
     },
     {
       "id": "hdmi-films-dolby-vision-vivid",
-      "title": "G3 HDMI · Films Dolby Vision Vivid",
+      "title": "G3 HDMI · Dolby Vision Vivid (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -172,7 +172,7 @@
     },
     {
       "id": "hdmi-jeu-sdr-filmmaker",
-      "title": "G3 HDMI · Jeu SDR Filmmaker",
+      "title": "G3 HDMI · SDR Filmmaker (Gaming)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -201,7 +201,7 @@
     },
     {
       "id": "hdmi-jeu-hdr-filmmaker",
-      "title": "G3 HDMI · Jeu HDR Filmmaker",
+      "title": "G3 HDMI · HDR Filmmaker (Gaming)",
       "target": {
         "modelFamilies": [
           "G3"

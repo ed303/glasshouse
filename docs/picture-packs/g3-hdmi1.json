@@ -12,12 +12,12 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Quatre profils HDMI films et jeux de la feuille 19.6, réservés au port physique HDMI 1."
+    "adaptation": "Four HDMI movie and gaming profiles from sheet 19.6, bound to the physical HDMI 1 port."
   },
   "profiles": [
     {
       "id": "hdmi-films-hdr-cinema",
-      "title": "HDR10 · Cinéma (films)",
+      "title": "HDR10 · Cinema (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -50,7 +50,7 @@
     },
     {
       "id": "hdmi-films-dolby-vision-vivid",
-      "title": "Dolby Vision · Vif (films)",
+      "title": "Dolby Vision · Vivid (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -82,7 +82,7 @@
     },
     {
       "id": "hdmi-jeu-sdr-filmmaker",
-      "title": "SDR · Filmmaker (jeu)",
+      "title": "SDR · Filmmaker (Gaming)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -112,7 +112,7 @@
     },
     {
       "id": "hdmi-jeu-hdr-filmmaker",
-      "title": "HDR10 · Filmmaker (jeu)",
+      "title": "HDR10 · Filmmaker (Gaming)",
       "target": {
         "modelFamilies": [
           "G3"

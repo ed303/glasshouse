@@ -3,7 +3,7 @@
   "version": 1,
   "id": "lg-g3-litefin-films",
   "revision": 1,
-  "title": "LG G3 · Films Litefin HDR Filmmaker et Dolby Vision Cinéma",
+  "title": "LG G3 · Litefin Movies in HDR Filmmaker and Dolby Vision Cinema",
   "source": {
     "title": "LG OLEDs 2023–2025 Optimized Settings",
     "revision": "19.6",
@@ -12,12 +12,12 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Variante pour les modes utilisés dans Litefin sur la G3. Les réglages Films HDR sont adaptés à HDR Filmmaker. Dolby Vision Cinéma reprend des réglages de couleur, de clarté et de mouvement en conservant ses valeurs actuelles de luminosité, de niveau de noir et de gamme."
+    "adaptation": "An adaptation for the picture modes used in Litefin on the G3. HDR movie settings are adapted for HDR Filmmaker. Dolby Vision Cinema borrows colour, clarity and motion settings while keeping its current brightness, black level and colour gamut."
   },
   "profiles": [
     {
       "id": "webos-hdr-filmmaker-films",
-      "title": "G3 Litefin · Films HDR Filmmaker",
+      "title": "G3 Litefin · HDR Filmmaker (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
@@ -47,7 +47,7 @@
     },
     {
       "id": "webos-dolby-vision-cinema-films",
-      "title": "G3 Litefin · Films Dolby Vision Cinéma",
+      "title": "G3 Litefin · Dolby Vision Cinema (Movies)",
       "target": {
         "modelFamilies": [
           "G3"
