@@ -223,7 +223,6 @@ function pictureImportSkip(row) {
     outside: () => t('pic.importOutside', 'outside the supported picture adjustments'),
     unavailable: () => t('pic.importUnavailable', 'unavailable in this picture profile'),
     value: () => t('pic.importValue', 'unsupported value'),
-    signal: () => t('pic.packWaitSignal', 'waiting for a {signal} signal', { signal: pictureRange(row.dimension.dynamicRange) }),
     input: () => t('pic.packWaitInput', 'open the matching input'),
     switchDisabled: () => t('pic.packSwitchDisabled', 'temporary switch disabled')
   };
@@ -236,7 +235,7 @@ function pictureImportLines(plan) {
   (plan.liveChanges || []).forEach(change => lines.push(change.switchMode
     ? t('pic.packConditionalSwitch', '{change} (check after switching modes)', { change: pictureImportChange(change) })
     : t('pic.packConditionalActive', '{change} (check availability before writing)', { change: pictureImportChange(change) })));
-  plan.skipped.forEach(row => lines.push(pictureImportSkip({ ...row, dimension: plan.dimension })));
+  plan.skipped.filter(row => row.reason !== 'signal').forEach(row => lines.push(pictureImportSkip(row)));
   return lines;
 }
 
@@ -245,25 +244,42 @@ function pictureImportScopeLabel(dim) {
     { input: pictureInput(dim, lastPictureInputs), mode: dim.pictureMode, range: pictureRange(dim.dynamicRange) });
 }
 
+function pendingPictureSignals(rows) {
+  const signals = Array.from(new Set(rows.filter(row => row.reason === 'signal').map(row => {
+    const range = row.dimension.dynamicRange;
+    return range === 'hdr' ? 'HDR10' : pictureRange(range);
+  })));
+  return signals.length ? t('pic.packPlaySignals',
+    'Play content for each remaining signal ({signals}) on the matching input. For each signal, preview and confirm the available changes for all selected profiles.',
+    { signals: signals.join(' / ') }) : '';
+}
+
 function showPictureBatchPreview(result) {
   const lines = [];
+  const skipped = [];
   result.batchProfiles.forEach(group => {
     const target = group.title + ' · ' + pictureImportScopeLabel(group.dimension);
     const changes = pictureImportLines(group);
-    if (!changes.length) changes.push(t('pic.packNoProfileChanges', 'No changes'));
+    group.skipped.forEach(row => skipped.push({ ...row, dimension: group.dimension }));
+    if (!changes.length && !group.skipped.length) changes.push(t('pic.packNoProfileChanges', 'No changes'));
     changes.forEach(change => lines.push(target + ' · ' + change));
   });
-  const conditional = result.batchProfiles.some(group => (group.liveChanges || []).length ||
-    group.skipped.some(row => row.reason === 'signal' || row.reason === 'input' || row.reason === 'switchDisabled'));
+  const conditional = result.batchProfiles.some(group => (group.liveChanges || []).length) ||
+    skipped.some(row => row.reason === 'signal' || row.reason === 'input' || row.reason === 'switchDisabled');
   let message = result.confirmation ? t('pic.packReview', 'Review the changes for the selected profiles before applying.')
     : t('pic.packNothing', 'No supported changes for the selected profiles.');
+  if (!result.confirmation && result.batchProfiles.length && !skipped.length) {
+    message = t('pic.packMatches', 'The selected profiles already match this pack.');
+  }
   if (conditional) {
     message = result.confirmation
       ? t('pic.packApplyAvailable', 'After confirmation, Glasshouse applies each setting if the target mode allows it.')
       : t('pic.packNoneAvailable', 'No changes available in the current context.');
-    if (result.batchProfiles.some(group => group.skipped.some(row => row.reason === 'signal' || row.reason === 'input'))) {
-      message += ' ' + t('pic.packPreviewAgain', 'For settings that are waiting, open the matching input and signal, then preview again.');
-    }
+  }
+  const pending = pendingPictureSignals(skipped);
+  if (pending) message += ' ' + pending;
+  if (skipped.some(row => row.reason === 'input')) {
+    message += ' ' + t('pic.packPreviewAgain', 'For settings that are waiting, open the matching input and signal, then preview again.');
   }
   pictureImportResult(message, lines);
   q('pic-import-apply').textContent = t('pic.packApply', 'Apply selected profiles');
@@ -341,7 +357,8 @@ async function applyPictureImport() {
     }
     (result.remaining || []).forEach(change => lines.push(inProfile(change,
       t('pic.importRemaining', '{setting}: not attempted.', { setting: change.title }))));
-    (result.skipped || []).forEach(row => lines.push(inProfile(row, pictureImportSkip(row))));
+    const skipped = result.skipped || [];
+    skipped.filter(row => row.reason !== 'signal').forEach(row => lines.push(inProfile(row, pictureImportSkip(row))));
     if (result.restoredMode) {
       lines.push(t('pic.packModeRestored', 'Original picture mode verified: {mode}', { mode: result.restoredMode }));
     }
@@ -349,9 +366,11 @@ async function applyPictureImport() {
       if (pack) pack.scope = null;
       if (result.restoreError !== result.error) lines.push(result.restoreError);
     }
-    const message = result.ok ? (lines.length && !(result.applied || []).length
+    let message = result.ok ? ((lines.length || skipped.length) && !(result.applied || []).length
       ? t('pic.packNothing', 'No supported changes for the selected profiles.')
       : t('pic.importApplied', 'Picture settings applied and verified.')) : result.error;
+    const pending = result.ok && pendingPictureSignals(skipped);
+    if (pending) message += ' ' + pending;
     pictureImportResult(message, lines);
   } catch (e) {
     pictureImportResult(t('pic.importLost', 'The result could not be read. Check the current values before previewing again.'), []);

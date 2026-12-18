@@ -145,7 +145,11 @@ context.previewPictureImport(input).then(function () {
   assert.ok(diff.children[1].textContent.indexOf('G3 Films Dolby Vision Vivid') >= 0);
   assert.strictEqual(context.q('pic-import-apply').textContent, 'Apply selected profiles');
   var ids = [g3Films.profiles[1].id, g3Films.profiles[2].id];
-  response = { ok: true, completedProfiles: ids, applied: [change] };
+  response = { ok: true, completedProfiles: ids, applied: [change], skipped: [
+    { key: 'gamma', reason: 'signal', dimension: { dynamicRange: 'hdr' } },
+    { key: 'colorGamut', reason: 'signal', dimension: { dynamicRange: 'hdr' } },
+    { key: 'realCinema', reason: 'signal', dimension: { dynamicRange: 'dolbyHdr' } }
+  ] };
   var pending = context.applyPictureImport();
   context.applyPictureImport();
   return pending;
@@ -156,6 +160,9 @@ context.previewPictureImport(input).then(function () {
   assert.strictEqual(context.q('pic-pack-profiles').children[1].children[1].textContent, ' · Applied in this session');
   assert.strictEqual(context.q('pic-pack-profiles').children[2].children[1].textContent, ' · Applied in this session');
   assert.strictEqual(context.q('pic-pack').hidden, false);
+  assert.strictEqual(diff.children.length, 1, 'deferred options stay out of the list of applied settings');
+  assert.ok(status.textContent.indexOf('HDR10 / Dolby Vision') !== -1);
+  assert.strictEqual((status.textContent.match(/HDR10/g) || []).length, 1);
   var dolby = { input: 'default', pictureMode: 'dolbyHdrVivid', dynamicRange: 'dolbyHdr' };
   response = batchPreview(g3Films, [g3Films.profiles[1].id, g3Films.profiles[2].id], null);
   response.dimension = dolby;
@@ -180,9 +187,9 @@ context.previewPictureImport(input).then(function () {
   assert.strictEqual(requests[9].body.temporarySwitch, true);
   assert.strictEqual(requests[9].url, '/api/picture/import/preview');
   assert.ok(diff.children[0].textContent.indexOf('check after switching modes') !== -1);
-  assert.ok(diff.children[1].textContent.indexOf('waiting for a Dolby Vision signal') !== -1);
+  assert.strictEqual(diff.children.length, 1);
   assert.ok(status.textContent.indexOf('After confirmation, Glasshouse applies each setting if the target mode allows it.') === 0);
-  assert.ok(status.textContent.indexOf('then preview again') !== -1);
+  assert.ok(status.textContent.indexOf('Play content for each remaining signal (Dolby Vision)') !== -1);
   response = { ok: false, error: 'Setting refused', restoreError: 'Original mode could not be verified' };
   return context.applyPictureImport();
 }).then(function () {
@@ -190,6 +197,9 @@ context.previewPictureImport(input).then(function () {
   assert.strictEqual(requests.length, 11);
   assert.strictEqual(status.textContent, 'Setting refused');
   assert.strictEqual(diff.children[0].textContent, 'Original mode could not be verified');
+  context.showPictureBatchPreview(batchPreview(g3Films, [g3Films.profiles[1].id, g3Films.profiles[2].id], null));
+  assert.strictEqual(status.textContent, 'The selected profiles already match this pack.');
+  assert.strictEqual(diff.children.length, 2);
   context.clearPictureImport();
   assert.strictEqual(context.q('pic-pack-temporary-switch').checked, false);
   console.log('Picture import UI previews before confirmation, supports cancel, and reports partial results.');

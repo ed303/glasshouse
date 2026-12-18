@@ -84,9 +84,12 @@ The batch writes the supported sliders directly to each selected profile.
 Choices such as gamma, colour gamut and noise reduction need a live check
 in the target mode. To include inactive modes on the current input and
 signal, enable **Temporarily switch picture modes on the current input
-and signal**. The preview identifies choices that will be checked after
-switching and choices waiting for another signal. The switch and restore
-happen after confirmation.
+and signal**. Glasshouse compares the stored values first and marks
+matches even when that signal is inactive. If changes are waiting,
+the preview lists the remaining signals once. Play content for each
+signal, then preview and confirm the available changes for all selected
+profiles together. A temporary switch and its return happen after
+confirmation.
 
 For HDMI profiles, first open the HDMI port you want to target. Record
 previous settings before applying. If an adjustment is refused, Glasshouse

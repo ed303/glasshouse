@@ -447,6 +447,7 @@ function fullPackOnHdmi() {
   targets['default/dolbyHdrVivid'].backlight = '90';
   targets['default/dolbyHdrVivid'].tint = '0';
   targets['default/dolbyHdrVivid'].colorTemperature = '-40';
+  targets['default/dolbyHdrVivid'].gamma = 'low';
   partialTargetRead = true;
 }
 
@@ -457,8 +458,7 @@ assert.strictEqual(fullPreview.code, 200);
 assert.strictEqual(writes.length, 0);
 var fullGroups = fullPreview.body.batchProfiles;
 assert.deepEqual(fullGroups.map(function (group) { return group.id; }), [dvId, gameSdr]);
-assert.deepEqual(fullGroups[0].skipped[0].key, 'gamma');
-assert.strictEqual(fullGroups[0].skipped[0].reason, 'signal');
+assert.ok(fullGroups[0].skipped.some(function (row) { return row.key === 'gamma' && row.reason === 'signal'; }));
 assert.ok(fullGroups[0].skipped.some(function (row) { return row.key === 'sharpness' && row.reason === 'unavailable'; }));
 assert.deepEqual(fullGroups[1].changes.map(function (row) { return [row.key, row.from, row.to]; }),
   [['tint', 2, 0], ['colorTemperature', -50, -45], ['sharpness', 10, 0]]);
@@ -489,6 +489,7 @@ assert.strictEqual(writes.length, 0, 'a failed read of a base setting is not an 
 function setupTemporarySwitch() {
   g3FilmMaker();
   values.gamma = 'high2';
+  targets['default/hdrCinema'].gamma = 'low';
   targets['default/cinema'] = { pictureMode: 'cinema', gamma: 'low', realCinema: 'off', contrast: 75 };
   desc.pictureMode = { array: ['filmMaker', 'cinema'] };
   desc.realCinema = { array: ['on', 'off'] };
@@ -510,7 +511,8 @@ assert.strictEqual(disabledSwitch.body.confirmation, undefined);
 assert.deepEqual(disabledSwitch.body.batchProfiles[0].skipped.map(function (row) { return row.reason; }),
   ['switchDisabled', 'switchDisabled']);
 assert.strictEqual(disabledSwitch.body.batchProfiles[1].skipped[0].reason, 'signal');
-assert.strictEqual(targetReads.indexOf('default/hdrCinema'), -1);
+assert.ok(targetReads.indexOf('default/hdrCinema') !== -1, 'read inactive choices without changing signal');
+assert.deepEqual(targetWrites, []);
 failGroupedLive = true;
 var switchPlan = previewTemporary(switchPack, true);
 assert.strictEqual(switchPlan.code, 200);
@@ -629,7 +631,7 @@ assert.strictEqual(litefinPreview.code, 200);
 assert.strictEqual(litefinPreview.body.batchProfiles[0].dimension.pictureMode, 'hdrFilmMaker');
 assert.strictEqual(litefinPreview.body.batchProfiles[1].dimension.pictureMode, 'dolbyHdrCinema');
 assert.deepEqual(litefinPreview.body.packProfiles.map(function (row) { return row.active; }), [true, false]);
-assert.ok(litefinPreview.body.batchProfiles[1].skipped.some(function (row) { return row.reason === 'signal'; }));
+assert.deepEqual(litefinPreview.body.batchProfiles[1].skipped, [], 'stored matches need no Dolby Vision pass');
 assert.ok(!writes.length);
 assert.strictEqual(apply(litefinPreview.body.confirmation).code, 200);
 assert.deepEqual(targetWrites, ['default/hdrFilmMaker', 'default/dolbyHdrCinema']);
@@ -654,6 +656,23 @@ assert.strictEqual(appsPreview.code, 200);
 assert.deepEqual(appsPreview.body.batchProfiles.map(function (row) { return row.dimension.pictureMode; }), appsModes);
 assert.strictEqual(apply(appsPreview.body.confirmation).code, 200);
 assert.deepEqual(targetWrites, appsModes.map(function (mode) { return 'default/' + mode; }));
+
+var completeApps = request(previewURL, appsWebos);
+assert.strictEqual(completeApps.code, 200);
+assert.strictEqual(completeApps.body.confirmation, undefined);
+completeApps.body.batchProfiles.forEach(function (profile, index) {
+  assert.strictEqual(profile.unchanged.length, Object.keys(appsWebos.profiles[index].settings).length);
+  assert.deepEqual(profile.skipped, []);
+  assert.deepEqual(profile.liveChanges, []);
+});
+
+targets['default/hdrCinema'].gamma = 'low';
+targets['default/dolbyHdrCinema'].superResolution = 'off';
+var unfinishedApps = request(previewURL, appsWebos);
+assert.strictEqual(unfinishedApps.body.confirmation, undefined, 'waiting signals never get a write token');
+assert.deepEqual(unfinishedApps.body.batchProfiles.map(function (profile) {
+  return profile.skipped.map(function (row) { return [row.key, row.reason]; });
+}), [[], [['gamma', 'signal']], [], [], [['superResolution', 'signal']]]);
 
 g3FilmMaker();
 assert.strictEqual(request(previewURL, hdmi1Pack).code, 409);

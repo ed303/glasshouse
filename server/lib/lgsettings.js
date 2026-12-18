@@ -1016,22 +1016,15 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
     var group = { id: target.id, title: target.title, dimension: target.dimension,
       changes: [], skipped: [], unchanged: [], liveChanges: [] };
     var needsSwitch = target.dimension.pictureMode !== scope.pictureMode;
+    var deferred = target.dimension.dynamicRange !== scope.dynamicRange ? 'signal' :
+      target.dimension.input !== scope.input ? 'input' :
+      needsSwitch && !temporarySwitch ? 'switchDisabled' : null;
     var liveKeys = [];
     groups.push(group);
     var keys = Object.keys(target.settings).filter(function (key) {
       if (PACK_BATCH_KEYS.indexOf(key) !== -1) return true;
-      var row = rowById(key);
-      var reason = 'outside';
-      if (PACK_LIVE_KEYS.indexOf(key) !== -1) {
-        if (target.dimension.dynamicRange !== scope.dynamicRange) reason = 'signal';
-        else if (target.dimension.input !== scope.input) reason = 'input';
-        else if (needsSwitch && !temporarySwitch) reason = 'switchDisabled';
-        else {
-          liveKeys.push(key);
-          return false;
-        }
-      }
-      group.skipped.push({ key: key, title: row.title, reason: reason });
+      if (PACK_LIVE_KEYS.indexOf(key) !== -1) liveKeys.push(key);
+      else group.skipped.push({ key: key, title: rowById(key).title, reason: 'outside' });
       return false;
     });
     if (!keys.length) return planLive();
@@ -1062,20 +1055,25 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
         if (!error) return compareLive(settings);
         // Some firmware fails a multi-key read when a key is absent.
         readPackTarget(target.dimension, null, function (failure, fullSettings) {
-          compareLive(failure ? {} : fullSettings);
+          compareLive(failure ? null : fullSettings);
         });
       });
 
       function compareLive(settings) {
         liveKeys.forEach(function (key) {
           var row = rowById(key);
-          var from = pictureImportValue(row, settings[key]);
+          var from = settings ? pictureImportValue(row, settings[key]) : undefined;
           var to = pictureImportValue(row, target.settings[key]);
-          if (from === undefined) return group.skipped.push({ key: key, title: row.title, reason: 'unavailable' });
           if (valueToStore(row, to, null) === undefined) {
             return group.skipped.push({ key: key, title: row.title, reason: 'value' });
           }
-          if (from === to) return group.unchanged.push(key);
+          if (from !== undefined && from === to) return group.unchanged.push(key);
+          // A stored match needs neither a live description nor a switch.
+          // An unverified read never contributes an actionable change.
+          if (from === undefined && (settings || !deferred)) {
+            return group.skipped.push({ key: key, title: row.title, reason: 'unavailable' });
+          }
+          if (deferred) return group.skipped.push({ key: key, title: row.title, reason: deferred });
           group.liveChanges.push({ key: key, title: row.title, from: from, to: to, switchMode: needsSwitch,
             profileId: target.id, profileTitle: target.title });
         });

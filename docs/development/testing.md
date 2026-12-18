@@ -28,7 +28,9 @@ verification of the mode selector’s input and signal before a switch, return
 after a successful or refused write, and an unverified return without
 switching a different signal. The separate webOS and HDMI 1 packs exercise
 all profile targets, refusal on another HDMI port and invalidation when
-the port changes after preview.
+the port changes after preview. A fully matching webOS pack reports no
+pending signals. When only some inactive values differ, the preview and
+result group the remaining work by signal.
 
 ## On every pull request
 
