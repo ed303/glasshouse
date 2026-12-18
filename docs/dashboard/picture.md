@@ -95,6 +95,9 @@ For HDMI profiles, first open the HDMI port you want to target. Record
 previous settings before applying. If an adjustment is refused, Glasshouse
 stops, attempts to return from a temporary mode, and reports what it verified.
 
+See the [G3 pack guide](../picture-packs/g3-films-jeux-19.6.md#what-the-two-packs-import)
+for the settings each pack imports and the controls to configure separately.
+
 ## What each TV shows
 
 Which settings appear, the choices each offers and each slider's range come

@@ -31,9 +31,58 @@ device connected to the active HDMI port. You can confirm several picture modes
 for the same port together. Repeat the selection on each HDMI port you want to
 set up. The HDMI Dolby Vision profile is intended for movie playback.
 
-For SDR movies on an HDMI port shared with games, the sheet suggests
-**ISF Expert Dark** with the SDR movie values **85 / 49 / 55**. Set that mode
-in the LG menu, since the batch importer excludes ISF Expert modes.
+## What the two packs import
+
+The JSON files contain the picture values that Glasshouse can apply to the
+listed picture modes. Settings that depend on the active signal are checked
+when that signal is displayed.
+
+| Pack | Profiles covered |
+| --- | --- |
+| [webOS Apps](g3-apps-webos.json) | SDR Filmmaker, HDR10 Cinema and Filmmaker, Dolby Vision Vivid and Cinema |
+| [HDMI 1](g3-hdmi1.json) | SDR Filmmaker for gaming, HDR10 Filmmaker for gaming and Cinema for movies, Dolby Vision Vivid for movies |
+
+| Profile | Settings kept as configured |
+| --- | --- |
+| SDR Filmmaker on webOS and HDMI 1 | OLED Pixel Brightness. The sheet suggests **65** as a starting point for the room. |
+| HDR10 Filmmaker on webOS | Gamma and Dynamic Tone Mapping. |
+| Dolby Vision Cinema on webOS | OLED Pixel Brightness, contrast, Black Level, Colour Depth, Peak Brightness, gamma and Colour Gamut. The pack still sets Warm 45, Sharpness 14 plus the listed clarity settings and Real Cinema where available. |
+| HDR10 Filmmaker for gaming on HDMI 1 | Dynamic Tone Mapping, including HGiG. Use the LG menu if the current mode offers HGiG. |
+
+The sheet uses **ISF Expert Dark** for SDR movies on an HDMI port shared with
+games. The HDMI 1 pack covers SDR gaming in Filmmaker. Set **ISF Expert Dark**
+in the LG menu with the sheet’s SDR movie values, including contrast **85**,
+Black Level **49** and Colour Depth **55**.
+
+## Settings to configure separately
+
+- In the TV’s **Picture** menu, set TruMotion, OLED Motion, Filmmaker Mode
+  Auto Start, Reduce Blue Light and any AI picture options you want. The
+  table below gives the sheet’s TruMotion and OLED Motion values.
+- For **HDMI and games**, configure aspect ratio, Just Scan, Video Range,
+  Ultra Deep Color, input icon, 4:4:4 Passthrough, ALLM, VRR and Game
+  Optimiser separately. Follow the [HDMI notes](#hdmi-gaming-and-audio).
+- **Audio, panel protections and calibration** are separate. The packs
+  contain no white balance or per-colour calibration values. The sheet’s
+  SDR 22-point adjustment is recorded below as a calibration reference.
+
+## Development scope
+
+The following work can extend the packs once each target has been verified
+on a G3. Each addition needs an exact target, a preview, a saved original
+value and a verified return path.
+
+| Work item | Check before adding it |
+| --- | --- |
+| TruMotion, aspect ratio and Just Scan | Check which values are stored per app or input. Verify the destination before applying or restoring a value and check that another app or input keeps its settings. |
+| OLED Motion and other mode-dependent picture controls | Read the options LG offers for the exact mode and signal. Test the write and return path on that mode before including it in a pack. |
+| HGiG for HDR gaming | Offer it as a choice when LG exposes it for the target input and picture mode. Verify the original tone-mapping value can be restored. |
+| SDR movies on HDMI in ISF Expert Dark | Establish that the target profile's lock is readable before considering support for unlocked profiles. Keep LG's calibration lock in effect. |
+| HDMI setup and Game Optimiser | Treat Video Range, Ultra Deep Color, input type, 4:4:4, ALLM and VRR as port or device settings. Test signal recovery and rollback on the connected device before offering them as a separate step. |
+
+Keep user preferences, audio, panel protections and panel-specific white
+balance or colour calibration in their own controls. The 19.6 settings table
+can describe those choices alongside the importable image profiles.
 
 ## Settings that depend on the picture mode
 
@@ -42,9 +91,9 @@ mode on the active input and signal, enable temporary mode switching before
 confirming. Glasshouse checks whether each setting is available and verifies
 the return to the original mode.
 
-The pack includes the settings in the table through Real Cinema, except HGiG
-for HDR gaming. Set HGiG, TruMotion and OLED Motion in the LG menu if available.
-The numeric Black Level setting is distinct from the Video Range of the input.
+This table records the sheet’s values. Use the coverage tables above for
+profile-specific exceptions. The numeric Black Level setting is distinct
+from the Video Range of the input.
 
 | Setting | SDR movies | HDR movies | Dolby Vision movies | SDR gaming | HDR gaming |
 | --- | --- | --- | --- | --- | --- |
