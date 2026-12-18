@@ -30,7 +30,10 @@ switching a different signal. The separate webOS and HDMI 1 packs exercise
 all profile targets, refusal on another HDMI port and invalidation when
 the port changes after preview. A fully matching webOS pack reports no
 pending signals. When only some inactive values differ, the preview and
-result group the remaining work by signal.
+result group the remaining work by signal. Motion Pro and OLED Motion
+tests cover a temporary switch, a targeted write, return of the original
+mode, reimport of the original value and skipping an unavailable return
+value.
 
 ## On every pull request
 

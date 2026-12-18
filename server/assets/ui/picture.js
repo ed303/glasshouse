@@ -223,6 +223,7 @@ function pictureImportSkip(row) {
     outside: () => t('pic.importOutside', 'outside the supported picture adjustments'),
     unavailable: () => t('pic.importUnavailable', 'unavailable in this picture profile'),
     value: () => t('pic.importValue', 'unsupported value'),
+    restore: () => t('pic.packRestoreValueUnavailable', 'the original value is no longer offered'),
     input: () => t('pic.packWaitInput', 'open the matching input'),
     switchDisabled: () => t('pic.packSwitchDisabled', 'temporary switch disabled')
   };

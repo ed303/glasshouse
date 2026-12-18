@@ -15,7 +15,9 @@ switch is enabled, it checks the picture mode selector for the active
 input and signal, writes that selector and verifies the return to the
 original mode, including on an error path.
 If the source changed or the original mode could not be verified, it
-stops and reports the failed restoration.
+stops and reports the failed restoration. A custom pack can include Motion
+Pro or OLED Motion. Glasshouse checks whether the target mode offers the
+proposed and original values before writing one of these controls.
 
 ## Audio capabilities and DTS forwarding
 

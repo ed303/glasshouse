@@ -75,7 +75,7 @@ value and a verified return path.
 | Work item | Check before adding it |
 | --- | --- |
 | TruMotion, aspect ratio and Just Scan | Check which values are stored per app or input. Verify the destination before applying or restoring a value and check that another app or input keeps its settings. |
-| OLED Motion and other mode-dependent picture controls | Read the options LG offers for the exact mode and signal. Test the write and return path on that mode before including it in a pack. |
+| OLED Motion and other mode-dependent picture controls | The importer accepts either `motionPro` (the on/off switch) or `motionProOLED` (the level selector) in an individual profile. It checks the original and proposed values in the target mode before writing. A G3 preview and apply verified Motion Pro changing from off to on in SDR Cinema and returning to SDR Filmmaker. Verify restoration of the stored value on hardware before adding it to the supplied packs. |
 | HGiG for HDR gaming | Offer it as a choice when LG exposes it for the target input and picture mode. Verify the original tone-mapping value can be restored. |
 | SDR movies on HDMI in ISF Expert Dark | Establish that the target profile's lock is readable before considering support for unlocked profiles. Keep LG's calibration lock in effect. |
 | HDMI setup and Game Optimiser | Treat Video Range, Ultra Deep Color, input type, 4:4:4, ALLM and VRR as port or device settings. Test signal recovery and rollback on the connected device before offering them as a separate step. |

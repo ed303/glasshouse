@@ -824,7 +824,11 @@ function pictureImportAvailable(r, desc, settings, scope, colourDesc) {
 
 function pictureImportStored(r, value, desc) {
   if (r.type === 'number' && isInt(desc.step) && desc.step > 1 && (value - desc.min) % desc.step !== 0) return undefined;
-  return valueToStore(r, value, desc);
+  var stored = valueToStore(r, value, desc);
+  if (r.key === 'motionPro' && Array.isArray(desc.arrayExt) && !desc.arrayExt.some(function (choice) {
+    return choice.value === stored && choice.visible !== false && choice.active !== false;
+  })) return undefined;
+  return stored;
 }
 
 function settingDescriptions(reply) {
@@ -832,7 +836,13 @@ function settingDescriptions(reply) {
     ? reply.results.filter(function (item) { return item && typeof item.key === 'string'; }) : [];
 }
 
-function pictureImportPlan(file, expected, cb) {
+/**
+ * @param {Object} file
+ * @param {Object} expected
+ * @param {function(Object): void} cb
+ * @param {boolean} [requireOriginal]
+ */
+function pictureImportPlan(file, expected, cb, requireOriginal) {
   luna('com.webos.service.settings/getSystemSettings', { category: 'picture' }, function (read) {
     var error = pictureImportReadError(read, expected);
     if (error) return cb(error);
@@ -869,6 +879,9 @@ function pictureImportPlan(file, expected, cb) {
           return skipped.push({ key: key, title: row.title, reason: 'value' });
         }
         if (from === to) return unchanged.push(key);
+        if (requireOriginal && pictureImportStored(row, from, desc) === undefined) {
+          return skipped.push({ key: key, title: row.title, reason: 'restore' });
+        }
         changes.push({ key: key, id: row.id, title: row.title, from: from, to: to });
       });
       // If Colour adjustment will change, apply the sliders first while their
@@ -893,9 +906,16 @@ var PACK_MODES = {
   'expert-dark': { sdr: 'expert2' }
 };
 
+function isPackMotionSetting(key) {
+  return key === 'motionPro' || key === 'motionProOLED';
+}
+
 function packPictureSettings(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
   var ids = Object.keys(settings);
+  // A file must select the LG control reported by its target, not both
+  // variants of black frame insertion.
+  if (ids.filter(isPackMotionSetting).length > 1) return null;
   var raw = Object.create(null);
   if (!ids.length || !ids.every(function (id) {
     var row = rowById(id);
@@ -949,7 +969,7 @@ function readPicturePack(file, selection) {
 var PACK_OPTIONAL_SLIDERS = ['backlight', 'tint', 'colorTemperature', 'sharpness'];
 var PACK_BATCH_KEYS = ['contrast', 'brightness', 'color'].concat(PACK_OPTIONAL_SLIDERS);
 var PACK_LIVE_KEYS = ['gamma', 'peakBrightness', 'dynamicContrast', 'hdrDynamicToneMapping', 'expressionEnhancer', 'colorGamut',
-  'superResolution', 'noiseReduction', 'mpegNoiseReduction', 'smoothGradation', 'realCinema'];
+  'superResolution', 'noiseReduction', 'mpegNoiseReduction', 'smoothGradation', 'realCinema', 'motionPro', 'motionProOLED'];
 var PICTURE_GET = 'com.webos.service.settings/getSystemSettings';
 var PICTURE_SET = 'com.webos.service.settings/setSystemSettings';
 
@@ -1290,7 +1310,7 @@ function applyPicturePack(preview, stale, done) {
             applyLive(at + 1, complete);
           });
         }, { scope: target, from: change.from, targeted: true });
-      });
+      }, isPackMotionSetting(row.key));
     }
   }
 }
@@ -1871,7 +1891,9 @@ function set(id, value, cb, pictureImport) {
           if (error) return cb(error);
           var colour = descriptions.filter(function (item) { return item.key === 'dynamicColor'; })[0];
           if (!pictureImportAvailable(r, desc, now, cur.dimension, colour && describe(colour)) ||
-              pictureImportValue(r, now[r.key]) !== pictureImport.from || pictureImportStored(r, value, desc) === undefined) {
+              pictureImportValue(r, now[r.key]) !== pictureImport.from || pictureImportStored(r, value, desc) === undefined ||
+              (pictureImport.targeted && isPackMotionSetting(r.key) &&
+                pictureImportStored(r, pictureImport.from, desc) === undefined)) {
             return cb(importError(409, msg('srv.lgs.importStale', 'The preview expired or the settings changed. Preview the file again.')));
           }
         }

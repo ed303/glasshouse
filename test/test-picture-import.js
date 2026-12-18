@@ -706,4 +706,59 @@ invalidFixedPack.version = 2;
 delete invalidFixedPack.profiles[0].target.input;
 assert.strictEqual(request(previewURL, invalidFixedPack).code, 400, 'v2 requires an explicit fixed input');
 
+function setupMotionPack() {
+  var pack = setupTemporarySwitch();
+  pack.profiles = [pack.profiles[0]];
+  pack.profiles[0].settings = { motionPro: false };
+  values.motionPro = 'off';
+  targets['default/cinema'].motionPro = 'on';
+  desc.motionPro = { array: ['off', 'on'] };
+  return pack;
+}
+
+function previewMotionPack(pack) {
+  return request(previewURL, { pack: pack, selectedProfiles: ['sdr-cinema'], temporarySwitch: true });
+}
+
+var motionPack = setupMotionPack();
+var motionPlan = previewMotionPack(motionPack);
+assert.strictEqual(motionPlan.code, 200);
+assert.deepEqual(motionPlan.body.batchProfiles[0].liveChanges.map(function (row) {
+  return [row.key, row.from, row.to, row.switchMode];
+}), [['motionPro', true, false, true]]);
+assert.deepEqual(writes, [], 'preview saves the original motion value without a switch');
+var motionResult = apply(motionPlan.body.confirmation);
+assert.strictEqual(motionResult.code, 200);
+assert.strictEqual(motionResult.body.restoredMode, 'filmMaker');
+assert.deepEqual(writes, [{ pictureMode: 'cinema' }, { motionPro: 'off' }, { pictureMode: 'filmMaker' }]);
+assert.deepEqual(targetWrites, ['default/cinema']);
+
+motionPack.profiles[0].settings.motionPro = motionResult.body.applied[0].from;
+motionPlan = previewMotionPack(motionPack);
+assert.strictEqual(apply(motionPlan.body.confirmation).code, 200);
+assert.strictEqual(targets['default/cinema'].motionPro, 'on');
+assert.strictEqual(values.motionPro, 'off');
+
+motionPack = setupMotionPack();
+desc.motionPro.arrayExt = [{ value: 'off' }, { value: 'on', active: false }];
+motionPlan = previewMotionPack(motionPack);
+motionResult = apply(motionPlan.body.confirmation);
+assert.strictEqual(motionResult.code, 200);
+assert.strictEqual(motionResult.body.skipped[0].reason, 'restore');
+assert.deepEqual(targetWrites, [], 'an unavailable original motion value blocks the setting write');
+assert.strictEqual(motionResult.body.restoredMode, 'filmMaker');
+assert.strictEqual(targets['default/cinema'].motionPro, 'on');
+
+motionPack = setupMotionPack();
+motionPack.profiles[0].settings = { motionProOLED: 'off' };
+targets['default/cinema'].motionProOLED = 'high';
+desc.motionProOLED = { array: ['off', 'high'] };
+motionPlan = previewMotionPack(motionPack);
+assert.strictEqual(apply(motionPlan.body.confirmation).code, 200);
+assert.deepEqual(writes, [{ pictureMode: 'cinema' }, { motionProOLED: 'off' }, { pictureMode: 'filmMaker' }]);
+assert.strictEqual(targets['default/cinema'].motionPro, 'on');
+
+motionPack.profiles[0].settings.motionPro = false;
+assert.strictEqual(previewMotionPack(motionPack).code, 400, 'a profile cannot write both black frame insertion controls');
+
 console.log('Picture imports preview and verify only selected profiles with one-use confirmation and mocked Luna.');

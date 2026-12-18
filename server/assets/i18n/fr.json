@@ -512,6 +512,7 @@
  "pic.packTemporarySwitch": {"text": "Basculer temporairement le mode d’image sur l’entrée et le signal actuels", "from": "Temporarily switch picture modes on the current input and signal"},
  "pic.packMatches": {"text": "Les profils sélectionnés correspondent déjà à ce pack.", "from": "The selected profiles already match this pack."},
  "pic.packPlaySignals": {"text": "Lancez un contenu pour chaque signal restant ({signals}) sur l’entrée correspondante. Pour chaque signal, relancez l’aperçu et confirmez les changements proposés pour tous les profils cochés.", "from": "Play content for each remaining signal ({signals}) on the matching input. For each signal, preview and confirm the available changes for all selected profiles."},
+ "pic.packRestoreValueUnavailable": {"text": "la valeur d’origine n’est plus proposée", "from": "the original value is no longer offered"},
  "pic.packWaitInput": {"text": "ouvrez l’entrée correspondante", "from": "open the matching input"},
  "pic.packSwitchDisabled": {"text": "bascule temporaire désactivée", "from": "temporary switch disabled"},
  "pic.packConditionalSwitch": {"text": "{change} (vérification après la bascule)", "from": "{change} (check after switching modes)"},
