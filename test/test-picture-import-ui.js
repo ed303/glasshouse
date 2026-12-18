@@ -18,6 +18,7 @@ assert.ok(/id="pic-import-apply"[^>]+onclick="applyPictureImport\(\)"/.test(html
 var requests = [];
 var nodes = {};
 var response;
+var downloads = [];
 function makeNode() {
   var node = { hidden: true, disabled: false, value: '', children: [] };
   Object.defineProperty(node, 'textContent', {
@@ -39,7 +40,17 @@ var context = {
     return Promise.resolve({ json: function () { return response; } });
   },
   activeTab: 'control',
-  document: { addEventListener: function () {}, createElement: makeNode }
+  Blob: function (parts) { this.parts = parts; },
+  URL: {
+    createObjectURL: function (blob) { downloads.push(JSON.parse(blob.parts[0])); return 'blob:rollback'; },
+    revokeObjectURL: function () {}
+  },
+  setTimeout: function (revoke) { revoke(); },
+  document: { addEventListener: function () {}, createElement: function (tag) {
+    var node = makeNode();
+    if (tag === 'a') node.click = function () { downloads.push(node.download); };
+    return node;
+  } }
 };
 vm.runInNewContext(asset('ui/lgsettings.js') + '\n' + asset('ui/picture.js') + '\npictureWritable = true; lastPictureInputs = null;', context);
 
@@ -202,6 +213,37 @@ context.previewPictureImport(input).then(function () {
   assert.strictEqual(diff.children.length, 2);
   context.clearPictureImport();
   assert.strictEqual(context.q('pic-pack-temporary-switch').checked, false);
+  response = { ok: true, dimension: { input: 'default', pictureMode: 'cinema', dynamicRange: 'sdr' },
+    changes: [{ key: 'truMotionMode', title: 'TruMotion', appId: 'example.litefin', from: 'cinemaClear', to: 'natural' }],
+    skipped: [], confirmation: 'trumotion-preview' };
+  return context.showPictureImportPreview(file);
+}).then(function () {
+  assert.ok(status.textContent.indexOf('TruMotion can be shared by apps using this input and picture mode.') !== -1);
+  assert.strictEqual(diff.children[0].textContent, 'TruMotion: cinemaClear → natural');
+  assert.strictEqual(actions.hidden, false);
+  context.clearPictureImport();
+  var webos = require('../docs/picture-packs/g3-apps-webos.json');
+  input.files = [{ size: 100, text: function () { return Promise.resolve(JSON.stringify(webos)); } }];
+  response = batchPreview(webos, [webos.profiles[1].id, webos.profiles[2].id], 'hdr-preview');
+  response.bySignal = true;
+  response.dimension = { input: 'default', pictureMode: 'hdrFilmMaker', dynamicRange: 'hdr' };
+  response.batchProfiles[0].changes = [{ key: 'sharpness', title: 'Sharpness', from: 11, to: 14 }];
+  response.batchProfiles[0].liveChanges = [{ key: 'truMotionMode', title: 'TruMotion', from: 'off', to: 'cinemaClear', switchMode: true }];
+  response.batchProfiles[1].changes = [];
+  response.batchProfiles[1].skipped = [{ key: 'truMotionMode', title: 'TruMotion', reason: 'signal' }];
+  return context.previewPictureImport(input);
+}).then(function () {
+  assert.strictEqual(context.q('pic-import-backup').hidden, false);
+  assert.ok(status.textContent.indexOf('Keep the same app open.') !== -1);
+  var requestCount = requests.length;
+  context.downloadPicturePackBackup();
+  assert.strictEqual(requests.length, requestCount, 'downloading a backup makes no write request');
+  assert.deepEqual(downloads[0].profiles.map(function (profile) { return [profile.id, profile.settings]; }), [
+    ['webos-hdr-cinema', { sharpness: 11, truMotionMode: 'off' }]
+  ]);
+  assert.ok(/^glasshouse-picture-rollback-hdr-.*[.]json$/.test(downloads[1]));
+  context.clearPicturePreview();
+  assert.strictEqual(context.q('pic-import-backup').hidden, true);
   console.log('Picture import UI previews before confirmation, supports cancel, and reports partial results.');
 }).catch(function (error) {
   console.error(error.stack || error);

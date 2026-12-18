@@ -58,9 +58,19 @@ or after it has been used. **Cancel** clears it.
 
 The import covers available single-value adjustments of the active picture
 mode, such as brightness, contrast, colour and two-point white balance. It
-skips mode selectors, settings shared between profiles, app-specific
-adjustments (aspect ratio, Just Scan and TruMotion), Video Range, and the
-multipoint white balance method and points. Gallery and modes locked by an
+also supports TruMotion when the app or HDMI input recorded in the
+export is still on screen and the TV confirms the exact input and
+picture mode. TruMotion can be shared by apps using that input and mode.
+
+The G3 webOS pack can also include TruMotion. A pack that includes it
+previews changes for the current input and signal and lists the other
+signals as pending. Keep the same app on screen. Download the rollback
+pack from each preview before applying, then confirm the selected
+profiles together. To undo a pass, import its rollback JSON with the
+same signal playing and confirm the preview. Only selected profiles
+with previewed changes are included in that file.
+The original and proposed values must both be available. Aspect ratio, Just Scan, Video Range and multipoint
+white balance are configured separately. Gallery and modes locked by an
 ISF calibration are refused.
 
 If the profile or its values change after the preview, preview the file again.
@@ -70,10 +80,11 @@ before applying if you want to keep a record of the previous values.
 
 ### Apply a G3 Picture pack
 
-[G3 Apps webOS](../picture-packs/g3-apps-webos.json) groups five modes
-across SDR, HDR10 and Dolby Vision for webOS apps.
-[G3 HDMI 1](../picture-packs/g3-hdmi1.json) groups four film and game
-profiles. Open HDMI 1 before previewing it. Portable packs such as
+[G3 Apps webOS](../picture-packs/g3-apps-webos.json) groups SDR Filmmaker,
+HDR10 Cinema and Dolby Vision Vivid for webOS movies from template 19.6.
+[G3 HDMI 1 · PlayStation 5](../picture-packs/g3-hdmi1.json) groups SDR
+Filmmaker and HDR10 Filmmaker for gaming, plus HDR10 Cinema for movies.
+Open HDMI 1 before previewing it. Portable packs such as
 [G3 films and games](../picture-packs/g3-films-jeux-19.6.json) bind
 their HDMI profiles to the port open at preview. Choose the JSON in
 **Import picture settings** on a G3 and uncheck any profiles you want to skip. The preview groups the changes

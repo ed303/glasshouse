@@ -96,9 +96,12 @@ async function downloadPicture() {
 
 let pictureImportConfirmation = null;
 let pictureImportPack = null;
+let picturePackBackup = null;
 
 function clearPicturePreview() {
   pictureImportConfirmation = null;
+  picturePackBackup = null;
+  q('pic-import-backup').hidden = true;
   q('pic-import-actions').hidden = true;
   pictureImportResult('', []);
 }
@@ -224,7 +227,9 @@ function pictureImportSkip(row) {
     unavailable: () => t('pic.importUnavailable', 'unavailable in this picture profile'),
     value: () => t('pic.importValue', 'unsupported value'),
     restore: () => t('pic.packRestoreValueUnavailable', 'the original value is no longer offered'),
+    app: () => t('pic.importAppMismatch', 'open the app recorded in the export'),
     input: () => t('pic.packWaitInput', 'open the matching input'),
+    packApp: () => t('pic.packOpenApp', 'open a webOS app and preview again'),
     switchDisabled: () => t('pic.packSwitchDisabled', 'temporary switch disabled')
   };
   return t('pic.importSkipped', '{setting}: skipped ({reason})',
@@ -277,6 +282,8 @@ function showPictureBatchPreview(result) {
       ? t('pic.packApplyAvailable', 'After confirmation, Glasshouse applies each setting if the target mode allows it.')
       : t('pic.packNoneAvailable', 'No changes available in the current context.');
   }
+  if (result.bySignal) message += ' ' + t('pic.packTruMotionScope',
+    'Keep the same app open. TruMotion can be shared by apps using this input and picture mode.');
   const pending = pendingPictureSignals(skipped);
   if (pending) message += ' ' + pending;
   if (skipped.some(row => row.reason === 'input')) {
@@ -284,6 +291,30 @@ function showPictureBatchPreview(result) {
   }
   pictureImportResult(message, lines);
   q('pic-import-apply').textContent = t('pic.packApply', 'Apply selected profiles');
+}
+
+function preparePicturePackBackup(file, groups, signal) {
+  const profiles = groups.flatMap(group => {
+    const changes = group.changes.concat(group.liveChanges || []);
+    if (!changes.length) return [];
+    const source = file.profiles.find(profile => profile.id === group.id);
+    return [{ id: group.id, title: source.title, target: source.target,
+      settings: Object.fromEntries(changes.map(change => [change.key, change.from])) }];
+  });
+  const timestamp = new Date().toISOString();
+  return { format: file.format, version: file.version, title: file.title, profiles,
+    filename: 'glasshouse-picture-rollback-' + signal + '-' + timestamp.replace(/[:.]/g, '-') + '.json' };
+}
+
+function downloadPicturePackBackup() {
+  if (!picturePackBackup || !pictureImportConfirmation) return;
+  const { filename, ...file } = picturePackBackup;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function showPictureImportPreview(data) {
@@ -297,10 +328,18 @@ async function showPictureImportPreview(data) {
   if (!result.ok) throw new Error(result.error);
   if (result.batchProfiles) {
     showPictureBatchPreview(result);
+    if (result.bySignal && result.confirmation && pictureImportPack) {
+      picturePackBackup = preparePicturePackBackup(pictureImportPack.file, result.batchProfiles, result.dimension.dynamicRange);
+      q('pic-import-backup').hidden = false;
+    }
   } else {
     const profile = pictureImportScopeLabel(result.dimension);
-    const message = result.confirmation ? t('pic.importReview', 'Review the changes for {profile} before applying.', { profile })
+    let message = result.confirmation ? t('pic.importReview', 'Review the changes for {profile} before applying.', { profile })
       : t('pic.importNothing', 'No supported values to change for {profile}.', { profile });
+    if (result.changes.some(change => change.key === 'truMotionMode' && change.appId)) {
+      message += ' ' + t('pic.importTruMotionScope',
+        'TruMotion can be shared by apps using this input and picture mode. Keep the app recorded in the export on screen.');
+    }
     pictureImportResult(message, pictureImportLines(result));
     q('pic-import-apply').textContent = t('pic.importApply', 'Apply changes');
   }

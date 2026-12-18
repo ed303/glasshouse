@@ -8,8 +8,8 @@ Suggested settings for the **LG OLED77G36LA**, adapted from version **19.6** of
 
 The combined [Movies and Gaming pack](g3-films-jeux-19.6.json), revision 3,
 contains seven profiles. There are also separate packs for
-[webOS Apps](g3-apps-webos.json) and [HDMI 1](g3-hdmi1.json). The webOS pack
-adds HDR Filmmaker and Dolby Vision Cinema for movies. The fixed-port pack
+[webOS Apps](g3-apps-webos.json) and [HDMI 1 · PlayStation 5](g3-hdmi1.json). The webOS pack
+uses the three webOS movie modes from the template. The fixed-port pack
 requires HDMI 1 to be active at preview.
 
 The combined pack sets Tint to **0** and Colour Temperature to **Warm 45**
@@ -18,18 +18,18 @@ sheet suggests **65** as a starting point to adjust for the room.
 
 | Target | Signal | Mode | Contrast | Black Level | Colour Depth | Sharpness | OLED Pixel Brightness |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| webOS movies | SDR | Filmmaker | 85 | 49 | 55 | 14 | Personal preference |
+| webOS movies | SDR | Filmmaker | 85 | 49 | 55 | 14 | 65 in the webOS pack |
 | webOS movies | HDR10 | Cinema | 100 | 49 | 50 | 14 | 100 |
 | webOS movies | Dolby Vision | Vivid | 100 | 46 | 48 | 14 | 100 |
 | HDMI movies | HDR10 | Cinema | 100 | 49 | 50 | 14 | 100 |
 | HDMI movies | Dolby Vision | Vivid | 100 | 46 | 48 | 14 | 100 |
-| HDMI gaming | SDR | Filmmaker | 85 | 49 | 55 | 0 | Personal preference |
+| HDMI gaming | SDR | Filmmaker | 85 | 49 | 55 | 0 | 65 in the PlayStation 5 pack |
 | HDMI gaming | HDR10 | Filmmaker | 100 | 50 | 50 | 0 | 100 |
 
 In the combined pack, select the profiles for your webOS apps or for the
 device connected to the active HDMI port. You can confirm several picture modes
 for the same port together. Repeat the selection on each HDMI port you want to
-set up. The HDMI Dolby Vision profile is intended for movie playback.
+set up. The combined pack’s HDMI Dolby Vision profile is for Xbox or PC movie playback in the sheet.
 
 ## What the two packs import
 
@@ -39,26 +39,23 @@ when that signal is displayed.
 
 | Pack | Profiles covered |
 | --- | --- |
-| [webOS Apps](g3-apps-webos.json) | SDR Filmmaker, HDR10 Cinema and Filmmaker, Dolby Vision Vivid and Cinema |
-| [HDMI 1](g3-hdmi1.json) | SDR Filmmaker for gaming, HDR10 Filmmaker for gaming and Cinema for movies, Dolby Vision Vivid for movies |
+| [webOS Apps](g3-apps-webos.json) | SDR Filmmaker, HDR10 Cinema and Dolby Vision Vivid |
+| [HDMI 1 · PlayStation 5](g3-hdmi1.json) | SDR Filmmaker and HDR10 Filmmaker for games, HDR10 Cinema for movies |
 
 | Profile | Settings kept as configured |
 | --- | --- |
-| SDR Filmmaker on webOS and HDMI 1 | OLED Pixel Brightness. The sheet suggests **65** as a starting point for the room. |
-| HDR10 Filmmaker on webOS | Gamma and Dynamic Tone Mapping. |
-| Dolby Vision Cinema on webOS | OLED Pixel Brightness, contrast, Black Level, Colour Depth, Peak Brightness, gamma and Colour Gamut. The pack still sets Warm 45, Sharpness 14 plus the listed clarity settings and Real Cinema where available. |
+| PlayStation 5 profiles on HDMI 1 | TruMotion. The sheet specifies **Off** for games and **Cinematic Movement** for HDR movies. These can be set in the LG Picture menu. |
 | HDR10 Filmmaker for gaming on HDMI 1 | Dynamic Tone Mapping, including HGiG. Use the LG menu if the current mode offers HGiG. |
 
-The sheet uses **ISF Expert Dark** for SDR movies on an HDMI port shared with
-games. The HDMI 1 pack covers SDR gaming in Filmmaker. Set **ISF Expert Dark**
-in the LG menu with the sheet’s SDR movie values, including contrast **85**,
-Black Level **49** and Colour Depth **55**.
+The sheet lists **ISF Expert Dark** for SDR movies on an HDMI port shared
+with games. The HDMI 1 PlayStation 5 pack leaves the ISF profiles as configured.
 
 ## Settings to configure separately
 
-- In the TV’s **Picture** menu, set TruMotion, OLED Motion, Filmmaker Mode
+- In the TV’s **Picture** menu, set OLED Motion, Filmmaker Mode
   Auto Start, Reduce Blue Light and any AI picture options you want. The
-  table below gives the sheet’s TruMotion and OLED Motion values.
+  table below gives the sheet’s TruMotion and OLED Motion values. The webOS
+  pack revision 3 includes Cinematic Movement for all three film profiles.
 - For **HDMI and games**, configure aspect ratio, Just Scan, Video Range,
   Ultra Deep Color, input icon, 4:4:4 Passthrough, ALLM, VRR and Game
   Optimiser separately. Follow the [HDMI notes](#hdmi-gaming-and-audio).
@@ -74,7 +71,7 @@ value and a verified return path.
 
 | Work item | Check before adding it |
 | --- | --- |
-| TruMotion, aspect ratio and Just Scan | Check which values are stored per app or input. Verify the destination before applying or restoring a value and check that another app or input keeps its settings. |
+| TruMotion, aspect ratio and Just Scan | The G3 webOS pack uses the foreground app and an exact input and picture mode for TruMotion. The export path was verified on the G3 in SDR Cinema. Batch apply and rollback were verified with mocked LG replies. Aspect ratio and Just Scan need separate scope checks before pack writes. |
 | OLED Motion and other mode-dependent picture controls | The importer accepts either `motionPro` (the on/off switch) or `motionProOLED` (the level selector) in an individual profile. It checks the original and proposed values in the target mode before writing. A G3 preview and apply verified Motion Pro changing from off to on in SDR Cinema and returning to SDR Filmmaker. Verify restoration of the stored value on hardware before adding it to the supplied packs. |
 | HGiG for HDR gaming | Offer it as a choice when LG exposes it for the target input and picture mode. Verify the original tone-mapping value can be restored. |
 | SDR movies on HDMI in ISF Expert Dark | Establish that the target profile's lock is readable before considering support for unlocked profiles. Keep LG's calibration lock in effect. |
@@ -117,6 +114,33 @@ The SDR 22-point white-balance adjustment at the **2.5% signal level**
 (**+5 luminance**) is a separate calibration step.
 
 ## HDMI, gaming and audio
+
+### PlayStation 5 on HDMI 1
+
+On the PS5, open **Screen and Video → Video Output**. Set HDR to
+**On When Supported**, RGB Range to **Limited**, VRR to **Automatic**,
+and enable **Apply to Unsupported Games**. Leave ALLM, 120 Hz Output,
+resolution, Deep Colour Output and 4K Video Transfer Rate on **Automatic**.
+If a game has problems with VRR, turn off **Apply to Unsupported Games**.
+[PlayStation video output guide](https://www.playstation.com/en-us/support/hardware/ps5-4k-resolution-guide/)
+
+On the G3, enable **Game Optimiser** and the **Game Dashboard** for HDMI 1.
+Set **VRR & G-Sync** and **ALLM** on, and **AMD FreeSync Premium** off.
+Use **Standard** genre, **10** for both stabilisers, and **Boost** for
+input delay. Leave OLED Motion, Reduce Blue Light, Dark Room Mode and
+AI Game Sound off. The sheet uses **0** for Fine Tune Dark Areas in
+SDR and HDR with HGiG, with **−2** as an option for HDR with Dynamic Tone
+Mapping. LG can grey out controls in Filmmaker.
+[LG Game Optimiser guide](https://kr.eguide.lgappstv.com/manual/w23_mr5/global/Contents/settings/game_k_u_b_e_c_a_t_j/enga/w23__settings__game_k_u_b_e_c_a_t_j__enga.html)
+
+Select **Filmmaker** in the Picture menu with an SDR game running and
+**HDR Filmmaker** with an HDR game running. For a gaming-only HDMI 1,
+the sheet uses the **PC** input icon, 4:4:4 Passthrough on and HDMI Deep
+Color at **4K**. The PS5 pack addresses the picture profiles on HDMI 1.
+Select HGiG in HDR Filmmaker if LG offers it, then use **Adjust HDR** on
+the PS5. [PlayStation HDR guide](https://www.playstation.com/en-us/support/hardware/ps5-enable-adjust-hdr/)
+
+### General HDMI and audio settings
 
 - **HDMI video.** The sheet suggests Ultra Deep Color at **4K**, **Just Scan**
   on, **Original** aspect ratio for movies and **16:9** for gaming. Match the

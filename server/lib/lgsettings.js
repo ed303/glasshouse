@@ -910,7 +910,11 @@ function isPackMotionSetting(key) {
   return key === 'motionPro' || key === 'motionProOLED';
 }
 
-function packPictureSettings(settings) {
+function isPackTruMotionValue(value) {
+  return rowById('truMotionMode').choices.some(function (choice) { return choice.value === value; });
+}
+
+function packPictureSettings(settings, source) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
   var ids = Object.keys(settings);
   // A file must select the LG control reported by its target, not both
@@ -919,6 +923,11 @@ function packPictureSettings(settings) {
   var raw = Object.create(null);
   if (!ids.length || !ids.every(function (id) {
     var row = rowById(id);
+    if (id === 'truMotionMode') {
+      if (source !== 'webos-app' || !isPackTruMotionValue(settings[id])) return false;
+      raw[id] = settings[id];
+      return true;
+    }
     if (!row || importRows.indexOf(row) === -1 || row.group === 'whiteBalance' || row.cms) return false;
     var value = settings[id];
     if (row.type === 'number' && !isInt(value)) return false;
@@ -950,7 +959,7 @@ function readPicturePack(file, selection) {
     // to whichever HDMI input happens to be on screen.
     if (fixedInput && (target.source !== 'hdmi' || typeof target.input !== 'string' || !/^hdmi[1-4]$/.test(target.input))) return false;
     if (!fixedInput && Object.prototype.hasOwnProperty.call(target, 'input')) return false;
-    var settings = packPictureSettings(profile.settings);
+    var settings = packPictureSettings(profile.settings, target.source);
     if (!settings) return false;
     ids[profile.id] = true;
     profiles.push({ id: profile.id, title: profile.title, source: target.source, input: fixedInput ? target.input : null,
@@ -1026,9 +1035,21 @@ function packTargetLocked(read, target) {
     (isf && typeof isf[mode] === 'string' && isf[mode] !== 'none');
 }
 
-function picturePackPlan(targets, scope, temporarySwitch, cb) {
+var FOREGROUND_APP = 'com.webos.applicationManager/getForegroundAppInfo';
+
+function picturePackPlan(targets, scope, temporarySwitch, bySignal, cb) {
   var groups = [];
-  next(0);
+  var appId;
+  var hasMotion = targets.some(function (target) {
+    return target.settings.truMotionMode !== undefined && target.dimension.input === scope.input &&
+      target.dimension.dynamicRange === scope.dynamicRange;
+  });
+  if (hasMotion) {
+    luna(FOREGROUND_APP, {}, function (reply) {
+      appId = reply && typeof reply.appId === 'string' && reply.appId.trim();
+      next(0);
+    });
+  } else next(0);
 
   function next(index) {
     if (index === targets.length) return cb(null, groups);
@@ -1042,6 +1063,7 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
     var liveKeys = [];
     groups.push(group);
     var keys = Object.keys(target.settings).filter(function (key) {
+      if (key === 'truMotionMode') return false;
       if (PACK_BATCH_KEYS.indexOf(key) !== -1) return true;
       if (PACK_LIVE_KEYS.indexOf(key) !== -1) liveKeys.push(key);
       else group.skipped.push({ key: key, title: rowById(key).title, reason: 'outside' });
@@ -1061,6 +1083,9 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
           return group.skipped.push({ key: key, title: row.title, reason: 'value' });
         }
         if (from === to) return group.unchanged.push(key);
+        if (bySignal && (deferred === 'signal' || deferred === 'input')) {
+          return group.skipped.push({ key: key, title: row.title, reason: deferred });
+        }
         group.changes.push({ key: key, title: row.title, from: from, to: to,
           profileId: target.id, profileTitle: target.title });
       });
@@ -1068,7 +1093,7 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
     });
 
     function planLive() {
-      if (!liveKeys.length) return next(index + 1);
+      if (!liveKeys.length) return planTruMotion();
       // Keep a known slider in the query so a reply can identify the target
       // even if none of its requested options exist.
       readPackTarget(target.dimension, liveKeys.concat('contrast'), function (error, settings) {
@@ -1097,8 +1122,32 @@ function picturePackPlan(targets, scope, temporarySwitch, cb) {
           group.liveChanges.push({ key: key, title: row.title, from: from, to: to, switchMode: needsSwitch,
             profileId: target.id, profileTitle: target.title });
         });
+        planTruMotion();
+      }
+    }
+
+    function planTruMotion() {
+      var to = target.settings.truMotionMode;
+      if (to === undefined) return next(index + 1);
+      var row = rowById('truMotionMode');
+      function finish(result) {
+        if (result.error) return cb(result.error);
+        if (result.reason) group.skipped.push({ key: row.key, title: row.title, reason: result.reason });
+        else if (result.from === to) group.unchanged.push(row.key);
+        else if (!isPackTruMotionValue(result.from)) group.skipped.push({ key: row.key, title: row.title, reason: 'restore' });
+        else group.liveChanges.push({ key: row.key, title: row.title, from: result.from, to: to,
+          switchMode: needsSwitch, appId: appId, profileId: target.id, profileTitle: target.title });
         next(index + 1);
       }
+      if (deferred === 'signal' || deferred === 'input') return finish({ reason: deferred });
+      if (!appId) return finish({ reason: 'packApp' });
+      if (!needsSwitch) return inspectTruMotion(appId, to, target.dimension, finish);
+      readTruMotion(appId, target.dimension, function (from) {
+        if (from === to) return finish({ from: from });
+        if (deferred) return finish({ reason: deferred });
+        if (from === undefined) return finish({ reason: 'unavailable' });
+        finish({ from: from });
+      });
     }
   }
 }
@@ -1149,9 +1198,10 @@ function previewPicturePack(file, selection, temporarySwitch, cb) {
         }
         targets.push({ id: profile.id, title: profile.title, dimension: dimension, settings: profile.settings });
       }
-      picturePackPlan(targets, scope, temporarySwitch, function (failure, groups) {
+      var bySignal = profiles.some(function (profile) { return profile.settings.truMotionMode !== undefined; });
+      picturePackPlan(targets, scope, temporarySwitch, bySignal, function (failure, groups) {
         if (failure) return reply(failure);
-        var plan = { ok: true, dimension: scope, batchProfiles: groups };
+        var plan = { ok: true, dimension: scope, batchProfiles: groups, bySignal: bySignal };
         if (groups.some(function (group) { return group.changes.length || group.liveChanges.length; })) {
           plan.confirmation = rememberPicturePreview({ targets: targets, anchor: packAnchorValues(read),
             temporarySwitch: temporarySwitch, plan: plan });
@@ -1201,7 +1251,7 @@ function applyPicturePack(preview, stale, done) {
 
   checkAnchor(function (error) {
     if (error) return done(error);
-    picturePackPlan(preview.targets, expected, preview.temporarySwitch, function (failure, current) {
+    picturePackPlan(preview.targets, expected, preview.temporarySwitch, plan.bySignal, function (failure, current) {
       if (failure) return done(failure);
       if (JSON.stringify(current) !== JSON.stringify(plan.batchProfiles)) return done(stale);
       next(0);
@@ -1287,6 +1337,23 @@ function applyPicturePack(preview, stale, done) {
     function applyLive(at, complete) {
       if (at === group.liveChanges.length) return complete(null, at, false);
       var change = group.liveChanges[at];
+      if (change.appId) {
+        return inspectTruMotion(change.appId, change.to, target, function (current) {
+          if (current.error) return complete(current.error, at, false);
+          if (current.reason === 'app') return complete(stale, at, false);
+          if (current.reason) {
+            skipped.push({ key: change.key, title: change.title, profileTitle: group.title,
+              dimension: group.dimension, reason: current.reason });
+            return applyLive(at + 1, complete);
+          }
+          if (current.from !== change.from) return complete(stale, at, false);
+          writeTruMotion(change, target, function (error, uncertain) {
+            if (error) return complete(error, at, uncertain);
+            applied.push(change);
+            applyLive(at + 1, complete);
+          });
+        });
+      }
       var row = rowById(change.key);
       var settings = {};
       settings[row.key] = row.type ? change.to : change.to ? row.on : row.off;
@@ -1418,8 +1485,83 @@ function rememberPicturePreview(preview) {
   return token;
 }
 
+function readTruMotion(appId, scope, cb) {
+  var dimension = packTargetDimension(scope);
+  luna(PICTURE_GET, { category: 'picture', app_id: appId, dimension: dimension, keys: ['truMotionMode'] }, function (reply) {
+    var found = reply && reply.dimension;
+    var value = found && found.input === dimension.input && found.pictureMode === dimension.pictureMode &&
+      (found.dynamicRange === undefined || found.dynamicRange === scope.dynamicRange) &&
+      reply.returnValue === true && reply.app_id === appId && reply.settings && reply.settings.truMotionMode;
+    cb(typeof value === 'string' ? value : undefined);
+  });
+}
+
+function writeTruMotion(change, scope, cb) {
+  luna(PICTURE_SET, { category: 'picture', app_id: change.appId, dimension: packTargetDimension(scope),
+    settings: { truMotionMode: change.to } }, function (reply) {
+    clearLunaCache();
+    if (!reply || reply.returnValue !== true) {
+      return cb(importError(409, msg('srv.lgs.refused', 'The TV did not take the change.')), !reply || reply.returnValue !== false);
+    }
+    readTruMotion(change.appId, scope, function (value) {
+      if (value !== change.to) {
+        return cb(importError(409, msg('srv.lgs.importUnverified', 'The TV did not report the requested value after writing.')), true);
+      }
+      cb(null);
+    });
+  });
+}
+
+// The G3 needs an app ID for TruMotion reads, but apps on the same input
+// and picture mode can share the value.
+function inspectTruMotion(appId, to, expected, cb) {
+  var row = rowById('truMotionMode');
+  luna(FOREGROUND_APP, {}, function (first) {
+    if (!first || first.appId !== appId) return cb({ reason: 'app' });
+    readTruMotion(appId, expected, function (from) {
+      if (from === undefined) return cb({ reason: 'unavailable' });
+      luna('com.webos.service.settings/getSystemSettingDesc',
+        { category: 'picture', app_id: appId, keys: [row.key] }, function (reply) {
+          var entry = settingDescriptions(reply).filter(function (item) { return item.key === row.key; })[0];
+          var desc = entry && describe(entry);
+          if ((reply && reply.app_id !== undefined && reply.app_id !== appId) ||
+              !desc || !desc.active || !desc.visible || !Array.isArray(desc.arrayExt)) return cb({ reason: 'unavailable' });
+          if (typeof to !== 'string' || valueToStore(row, to, desc) === undefined) return cb({ reason: 'value' });
+          if (from !== to && valueToStore(row, from, desc) === undefined) return cb({ reason: 'restore' });
+          luna(PICTURE_GET, { category: 'picture' }, function (read) {
+            var error = pictureImportReadError(read, expected);
+            if (error) return cb({ error: error });
+            luna(FOREGROUND_APP, {}, function (current) {
+              if (!current || current.appId !== appId) return cb({ reason: 'app' });
+              cb({ from: from });
+            });
+          });
+        });
+    });
+  });
+}
+
+function pictureFilePlan(file, expected, cb) {
+  pictureImportPlan(file, expected, function (plan) {
+    var appId = file.dimension.app;
+    var key = 'truMotionMode';
+    if (!plan.ok || typeof appId !== 'string' || !appId.trim() ||
+        !Object.prototype.hasOwnProperty.call(file.settings, key)) return cb(plan);
+    var to = file.settings[key];
+    inspectTruMotion(appId, to, plan.dimension, function (result) {
+      if (result.error) return cb(result.error);
+      plan.skipped = plan.skipped.filter(function (row) { return row.key !== key; });
+      var row = rowById(key);
+      if (result.reason) plan.skipped.push({ key: key, title: row.title, reason: result.reason });
+      else if (result.from === to) plan.unchanged.push(key);
+      else plan.changes.push({ key: key, id: row.id, title: row.title, from: result.from, to: to, appId: appId });
+      cb(plan);
+    });
+  });
+}
+
 function previewPictureFile(file, scope, cb) {
-  pictureImportPlan(file, scope, function (plan) {
+  pictureFilePlan(file, scope, function (plan) {
     if (plan.ok && plan.changes.length) plan.confirmation = rememberPicturePreview({ file: file, plan: plan });
     cb(plan);
   });
@@ -1442,7 +1584,7 @@ function applyPictureImport(token, cb) {
   var plan = preview.plan;
   var expected = plan.dimension;
   var applied = [];
-  pictureImportPlan(preview.file, expected, function (current) {
+  pictureFilePlan(preview.file, expected, function (current) {
     if (!current.ok) return done(current);
     if (JSON.stringify([current.changes, current.skipped, current.unchanged]) !==
         JSON.stringify([plan.changes, plan.skipped, plan.unchanged])) return done(stale);
@@ -1456,6 +1598,17 @@ function applyPictureImport(token, cb) {
     function stop(result, uncertain) {
       done({ ok: false, status: result.status || 409, error: result.error, applied: applied,
         failed: change, uncertain: uncertain, remaining: plan.changes.slice(i + 1) });
+    }
+    if (change.appId) {
+      return inspectTruMotion(change.appId, change.to, expected, function (current) {
+        if (current.error) return stop(current.error, false);
+        if (current.reason || current.from !== change.from) return stop(stale, false);
+        writeTruMotion(change, expected, function (error, uncertain) {
+          if (error) return stop(error, uncertain);
+          applied.push(change);
+          next(i + 1);
+        });
+      });
     }
     set(row.id, change.to, function (result) {
       if (!result.ok) return stop(result, !!result.uncertain);

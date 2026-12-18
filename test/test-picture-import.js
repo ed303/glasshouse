@@ -9,6 +9,7 @@ var g3Model = require('./fixtures/audio-g3.json').responses['com.webos.service.t
 
 var dim, values, desc, writes, reads, beforeRead, writeReply, applyPending, concurrent, modelReply, modelReads;
 var targets, targetReads, targetWrites, corruptEcho, partialTargetRead, failGroupedLive, modeReply, modeSelectorReply;
+var foregroundId, foregroundIds, truMotionValues, appEcho, appModeEcho, appWrites;
 var previewURL = '/api/picture/import/preview';
 var applyURL = '/api/picture/import/apply';
 
@@ -33,6 +34,12 @@ function reset() {
   failGroupedLive = false;
   modeReply = null;
   modeSelectorReply = null;
+  foregroundId = null;
+  foregroundIds = [];
+  truMotionValues = {};
+  appEcho = null;
+  appModeEcho = null;
+  appWrites = [];
   reads = 0;
   beforeRead = null;
   writeReply = null;
@@ -50,10 +57,22 @@ lgs.init({
       modelReads++;
       return cb(modelReply);
     }
+    if (uri === 'com.webos.applicationManager/getForegroundAppInfo') {
+      return cb({ appId: foregroundIds.length ? foregroundIds.shift() : foregroundId });
+    }
     assert.strictEqual(payload.category, 'picture');
     if (/\/getSystemSettings$/.test(uri)) {
       reads++;
       if (beforeRead) beforeRead();
+      if (payload.app_id) {
+        assert.deepEqual(payload.keys, ['truMotionMode']);
+        assert.strictEqual(payload.dimension.input, dim.input);
+        assert.strictEqual(payload.dimension.dynamicRange, undefined);
+        var appMode = payload.dimension.pictureMode;
+        return cb({ returnValue: true, app_id: appEcho || payload.app_id,
+          dimension: { input: dim.input, pictureMode: appModeEcho || appMode },
+          settings: { truMotionMode: truMotionValues[appMode] } });
+      }
       if (payload.dimension && payload.keys && payload.keys[0] === 'pictureMode') {
         assert.deepEqual(payload.keys, ['pictureMode']);
         assert.deepEqual(payload.dimension, { input: dim.input, dynamicRange: dim.dynamicRange });
@@ -89,7 +108,15 @@ lgs.init({
       }) });
     }
     assert.ok(/\/setSystemSettings$/.test(uri), uri);
-    assert.ok(!payload.app_id && !payload.current_app);
+    assert.strictEqual(payload.current_app, undefined);
+    if (payload.app_id) {
+      assert.deepEqual(payload.dimension, { input: 'default', pictureMode: dim.pictureMode });
+      assert.strictEqual(payload.setAll, undefined);
+      assert.deepEqual(Object.keys(payload.settings), ['truMotionMode']);
+      appWrites.push(payload.app_id);
+      truMotionValues[payload.dimension.pictureMode] = payload.settings.truMotionMode;
+      return cb({ returnValue: true });
+    }
     writes.push(JSON.parse(JSON.stringify(payload.settings)));
     if (payload.settings.pictureMode) {
       assert.deepEqual(payload.dimension, { input: dim.input, dynamicRange: dim.dynamicRange });
@@ -640,10 +667,26 @@ assert.strictEqual(targetReads.indexOf('default/dolbyHdrVivid'), -1);
 assert.strictEqual(targets['default/hdrFilmMaker'].sharpness, 14);
 assert.strictEqual(targets['default/dolbyHdrCinema'].sharpness, 14);
 
-var appsWebos = require('../docs/picture-packs/g3-apps-webos.json');
+var templateWebos = require('../docs/picture-packs/g3-apps-webos.json');
+assert.deepEqual(templateWebos.profiles.map(function (profile) {
+  return [profile.target.signal, profile.target.mode, profile.settings.truMotionMode];
+}), [['sdr', 'filmmaker', 'cinemaClear'], ['hdr', 'cinema', 'cinemaClear'], ['dolbyVision', 'vivid', 'cinemaClear']]);
+assert.strictEqual(templateWebos.profiles[0].settings.backlight, 65);
+var webosMotionPack = JSON.parse(JSON.stringify(templateWebos));
+// Keep two profiles in one signal for the batch and rollback regression tests.
+var extraProfiles = JSON.parse(JSON.stringify(litefin.profiles));
+extraProfiles.forEach(function (profile) { profile.settings.truMotionMode = 'cinemaClear'; });
+webosMotionPack.profiles.splice(2, 0, extraProfiles[0]);
+webosMotionPack.profiles.push(extraProfiles[1]);
+var appsWebos = JSON.parse(JSON.stringify(webosMotionPack));
+appsWebos.profiles.forEach(function (profile) { delete profile.settings.truMotionMode; });
 var hdmi1Pack = require('../docs/picture-packs/g3-hdmi1.json');
 var appsModes = ['filmMaker', 'hdrCinema', 'hdrFilmMaker', 'dolbyHdrVivid', 'dolbyHdrCinema'];
-var hdmiModes = ['hdrCinema', 'dolbyHdrVivid', 'filmMaker', 'hdrFilmMaker'];
+var hdmiModes = ['filmMaker', 'hdrFilmMaker', 'hdrCinema'];
+assert.deepEqual(hdmi1Pack.profiles.map(function (profile) {
+  return [profile.target.source, profile.target.input, profile.target.signal, profile.target.mode];
+}), [['hdmi', 'hdmi1', 'sdr', 'filmmaker'], ['hdmi', 'hdmi1', 'hdr', 'filmmaker'], ['hdmi', 'hdmi1', 'hdr', 'cinema']]);
+assert.strictEqual(hdmi1Pack.profiles[0].settings.backlight, 65);
 
 g3FilmMaker();
 appsWebos.profiles.forEach(function (profile, index) {
@@ -698,6 +741,8 @@ dim.input = 'hdmi1';
 hdmi1Preview = request(previewURL, hdmi1Pack);
 assert.strictEqual(apply(hdmi1Preview.body.confirmation).code, 200);
 assert.deepEqual(targetWrites, hdmiModes.map(function (mode) { return 'hdmi1/' + mode; }));
+assert.strictEqual(targetReads.some(function (address) { return /expert|dolby/i.test(address); }), false);
+assert.strictEqual(targets['hdmi1/filmMaker'].backlight, 65);
 
 var invalidFixedPack = JSON.parse(JSON.stringify(hdmi1Pack));
 invalidFixedPack.version = 1;
@@ -760,5 +805,164 @@ assert.strictEqual(targets['default/cinema'].motionPro, 'on');
 
 motionPack.profiles[0].settings.motionPro = false;
 assert.strictEqual(previewMotionPack(motionPack).code, 400, 'a profile cannot write both black frame insertion controls');
+
+function setupTruMotionExport() {
+  g3FilmMaker();
+  foregroundId = 'example.litefin';
+  targets['default/cinema'] = { pictureMode: 'cinema', contrast: 75 };
+  activateMode('cinema');
+  truMotionValues.cinema = 'cinemaClear';
+  truMotionValues.filmMaker = 'off';
+  desc.truMotionMode = { array: ['off', 'cinemaClear', 'natural'] };
+  return file({ truMotionMode: 'natural' }, {
+    input: 'default', dynamicRange: 'sdr', pictureMode: 'cinema', app: 'example.litefin'
+  });
+}
+
+var motionExport = setupTruMotionExport();
+var exportedPreview = request(previewURL, motionExport);
+assert.strictEqual(exportedPreview.code, 200);
+assert.strictEqual(exportedPreview.body.changes[0].appId, 'example.litefin');
+assert.strictEqual(exportedPreview.body.changes[0].from, 'cinemaClear');
+assert.deepEqual(appWrites, []);
+assert.strictEqual(apply(exportedPreview.body.confirmation).code, 200);
+assert.deepEqual(appWrites, ['example.litefin']);
+assert.deepEqual(truMotionValues, { cinema: 'natural', filmMaker: 'off' });
+
+motionExport.settings.truMotionMode = exportedPreview.body.changes[0].from;
+assert.strictEqual(apply(request(previewURL, motionExport).body.confirmation).code, 200);
+assert.deepEqual(truMotionValues, { cinema: 'cinemaClear', filmMaker: 'off' });
+
+motionExport = setupTruMotionExport();
+exportedPreview = request(previewURL, motionExport);
+foregroundId = 'example.player';
+assert.strictEqual(apply(exportedPreview.body.confirmation).code, 409);
+assert.strictEqual(request(previewURL, motionExport).body.skipped[0].reason, 'app');
+assert.deepEqual(appWrites, []);
+
+motionExport = setupTruMotionExport();
+exportedPreview = request(previewURL, motionExport);
+// The app changes during the last availability check, after re-planning.
+foregroundIds = ['example.litefin', 'example.litefin', 'example.litefin', 'example.player'];
+assert.strictEqual(apply(exportedPreview.body.confirmation).code, 409);
+assert.deepEqual(appWrites, []);
+
+motionExport = setupTruMotionExport();
+appEcho = 'example.player';
+exportedPreview = request(previewURL, motionExport);
+assert.strictEqual(exportedPreview.body.skipped[0].reason, 'unavailable');
+assert.strictEqual(exportedPreview.body.confirmation, undefined);
+
+motionExport = setupTruMotionExport();
+appModeEcho = 'filmMaker';
+exportedPreview = request(previewURL, motionExport);
+assert.strictEqual(exportedPreview.body.skipped[0].reason, 'unavailable');
+assert.strictEqual(exportedPreview.body.confirmation, undefined);
+assert.deepEqual(appWrites, []);
+
+motionExport = setupTruMotionExport();
+desc.truMotionMode.array = ['natural'];
+exportedPreview = request(previewURL, motionExport);
+assert.strictEqual(exportedPreview.body.skipped[0].reason, 'restore');
+assert.strictEqual(exportedPreview.body.confirmation, undefined);
+
+motionExport = setupTruMotionExport();
+delete motionExport.dimension.app;
+exportedPreview = request(previewURL, motionExport);
+assert.strictEqual(exportedPreview.body.skipped[0].reason, 'outside');
+assert.strictEqual(exportedPreview.body.confirmation, undefined);
+var unsupportedAppPack = JSON.parse(JSON.stringify(g3Pack));
+unsupportedAppPack.profiles[0].settings.truMotionMode = 'cinemaClear';
+unsupportedAppPack.profiles[0].target.source = 'hdmi';
+assert.strictEqual(request(previewURL, unsupportedAppPack).code, 400, 'TruMotion pack support is webOS only');
+
+function setupWebosMotion() {
+  g3FilmMaker();
+  foregroundId = 'example.litefin';
+  desc.pictureMode = { array: appsModes };
+  desc.truMotionMode = { array: ['off', 'cinemaClear', 'natural'] };
+  webosMotionPack.profiles.forEach(function (profile, index) {
+    var mode = appsModes[index];
+    targets['default/' + mode] = packProfileValues(profile, mode, 11);
+    truMotionValues[mode] = 'off';
+  });
+  activateMode('filmMaker');
+}
+
+var selectedMotion = webosMotionPack.profiles.filter(function (profile, index) {
+  return index !== 3;
+}).map(function (profile) { return profile.id; });
+function previewWebosMotion() {
+  return request(previewURL, { pack: webosMotionPack, selectedProfiles: selectedMotion, temporarySwitch: true });
+}
+
+setupWebosMotion();
+var rollbackPacks = [];
+[
+  ['sdr', 'filmMaker', ['filmMaker']],
+  ['hdr', 'hdrFilmMaker', ['hdrCinema', 'hdrFilmMaker']],
+  ['dolbyHdr', 'dolbyHdrVivid', ['dolbyHdrCinema']]
+].forEach(function (pass) {
+  dim.dynamicRange = pass[0];
+  activateMode(pass[1]);
+  var response = previewWebosMotion();
+  assert.strictEqual(response.code, 200);
+  assert.strictEqual(response.body.bySignal, true);
+  var actionable = response.body.batchProfiles.filter(function (group) {
+    return group.changes.length || group.liveChanges.length;
+  });
+  assert.deepEqual(actionable.map(function (group) { return group.dimension.pictureMode; }), pass[2]);
+  assert.strictEqual(response.body.packProfiles[3].selected, false);
+  assert.strictEqual(response.body.batchProfiles.some(function (group) {
+    return group.dimension.pictureMode === 'dolbyHdrVivid';
+  }), false);
+  rollbackPacks.push({ format: webosMotionPack.format, version: webosMotionPack.version,
+    profiles: actionable.map(function (group) {
+      var source = webosMotionPack.profiles.filter(function (profile) { return profile.id === group.id; })[0];
+      var backup = { id: source.id, title: source.title, target: source.target, settings: {} };
+      group.changes.concat(group.liveChanges).forEach(function (change) { backup.settings[change.key] = change.from; });
+      return backup;
+    }) });
+  var token = response.body.confirmation;
+  var result = apply(token);
+  assert.strictEqual(result.code, 200);
+  assert.strictEqual(apply(token).code, 409, 'each signal needs one fresh confirmation');
+  assert.strictEqual(dim.pictureMode, pass[1]);
+  assert.strictEqual(truMotionValues.dolbyHdrVivid, 'off');
+  assert.strictEqual(targets['default/dolbyHdrVivid'].sharpness, 11);
+  pass[2].forEach(function (mode) { assert.strictEqual(truMotionValues[mode], 'cinemaClear'); });
+});
+assert.deepEqual(appWrites, ['example.litefin', 'example.litefin', 'example.litefin', 'example.litefin']);
+
+['sdr', 'hdr', 'dolbyHdr'].forEach(function (signal, index) {
+  dim.dynamicRange = signal;
+  var origin = ['filmMaker', 'hdrFilmMaker', 'dolbyHdrVivid'][index];
+  activateMode(origin);
+  var restore = request(previewURL, { pack: rollbackPacks[index],
+    selectedProfiles: rollbackPacks[index].profiles.map(function (profile) { return profile.id; }),
+    temporarySwitch: true });
+  assert.strictEqual(apply(restore.body.confirmation).code, 200);
+  assert.strictEqual(dim.pictureMode, origin);
+});
+appsModes.forEach(function (mode) {
+  assert.strictEqual(truMotionValues[mode], 'off');
+  assert.strictEqual(targets['default/' + mode].sharpness, 11);
+});
+
+setupWebosMotion();
+var staleMotionPack = previewWebosMotion();
+foregroundId = 'example.other';
+assert.strictEqual(apply(staleMotionPack.body.confirmation).code, 409);
+assert.strictEqual(appWrites.length + targetWrites.length, 0);
+
+setupWebosMotion();
+dim.dynamicRange = 'hdr';
+activateMode('hdrFilmMaker');
+desc.truMotionMode.array = ['cinemaClear'];
+var unavailableMotion = apply(previewWebosMotion().body.confirmation);
+assert.strictEqual(unavailableMotion.code, 200);
+assert.strictEqual(unavailableMotion.body.skipped.some(function (item) { return item.key === 'truMotionMode' && item.reason === 'restore'; }), true);
+assert.strictEqual(unavailableMotion.body.restoredMode, 'hdrFilmMaker');
+assert.deepEqual(appWrites, []);
 
 console.log('Picture imports preview and verify only selected profiles with one-use confirmation and mocked Luna.');

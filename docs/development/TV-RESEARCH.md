@@ -1036,8 +1036,8 @@ outside LG's menu, put LG's "may increase energy consumption of this TV"
 prompt on screen. The new value held while the prompt waited (a minute and
 more), OK kept it, and Cancel set `auto`. No other picture setting raised it.
 
-Aspect ratio, Just Scan and TruMotion are kept for each app, an HDMI input
-included (`com.webos.app.hdmi4`). LG's app reads them with the foreground app:
+LG's app reads aspect ratio, Just Scan and TruMotion using the foreground
+app ID, including an HDMI input such as `com.webos.app.hdmi4`:
 `{category: 'aspectRatio', app_id, keys: ['arcPerApp', 'justScan']}` and
 `{category: 'picture', app_id, keys: ['truMotionMode']}`, and writes them with
 `current_app: true`. Asked without `app_id`, `aspectRatio` answered only
@@ -1046,6 +1046,64 @@ offered aspect ratios 16:9, Original, 4:3, Vertical Zoom and 4-Way Zoom, and
 TruMotion Off, Cinematic Movement, Natural, Smooth Movement and User
 Selection. `picture.aspectRatio` reads `16x9` with Home on screen while LG's
 menu shows Original, greyed; it is not what the menu uses.
+
+On the OLED77G36LA in webOS SDR, the TruMotion description reports
+`dbtype: M` and lists the input and picture mode as its dimensions. A
+read without an app ID failed. A write with Litefin's app ID alone
+changed what both Litefin and YouTube read in Filmmaker.
+
+With SDR Cinema active, a write addressed to Litefin and
+`{input: 'default', pictureMode: 'cinema'}` changed TruMotion from
+`cinemaClear` to `natural` in Cinema for both apps. Filmmaker read
+`off` throughout. The same address restored `cinemaClear`, and the
+four readbacks matched the starting values. The test established
+separation by picture mode in this context. Importing the same change
+through the Glasshouse dashboard on that G3 also yielded `natural`
+in SDR Cinema for Litefin and YouTube, with SDR Filmmaker still
+reading `off` for both. A later Litefin read confirmed `cinemaClear`
+in SDR Cinema and `off` in SDR Filmmaker.
+
+In the same Litefin SDR Cinema context, `arcPerApp` read `original`
+and `justScan` read `on` with `app_id`. LG described the dimensions
+as `input` and `twinMode` for `arcPerApp`, and `input` and
+`resolution` for `justScan`. The read echoed `default`, `off` and
+`fhd` for those dimensions. This establishes the read scope for this
+context. Write scope and effects across apps, inputs and resolutions
+still need verification. The request with Litefin's app ID returned
+no matching values for `motionPro` or `motionProOLED`.
+
+In Litefin HDR10 Filmmaker on the same G3, TruMotion read `cinemaClear`
+with Litefin's app ID and the echoed `default / hdrFilmMaker` scope.
+The aspect-ratio read returned `original` and Just Scan returned `on`
+with `resolution: uhd`. The HDR10 and SDR reads returned the same Just
+Scan value in different resolution contexts. A Picture read without
+`app_id` returned `motionPro: off` and `motionProOLED: off` for
+`default / hdrFilmMaker`. LG described both controls as scoped by input
+and picture mode, with `motionPro` visible and active and
+`motionProOLED` hidden and inactive in that context.
+
+In Litefin Dolby Vision Cinema, TruMotion read `off` with Litefin's app ID
+and the echoed `default / dolbyHdrCinema` scope. The aspect-ratio read
+returned `original` and Just Scan returned `on` in UHD. Without an app
+ID, both Motion Pro keys read `off` for `default / dolbyHdrCinema`.
+As in HDR10 Filmmaker, LG reported `motionPro` visible and active,
+and `motionProOLED` hidden and inactive.
+
+On the same G3, after applying the webOS TruMotion batch, a read of
+stored values in Litefin returned `cinemaClear` for SDR Filmmaker, HDR10
+Cinema and HDR10 Filmmaker. Dolby Vision Vivid read `smooth` and Dolby
+Vision Cinema read `off`. The latter two readings do not establish that
+Dolby Vision followed the batch target. The 19.6 webOS pack targets
+Dolby Vision Vivid for movies.
+
+A PS5 test on HDMI 1 reported 12 writes verified by Glasshouse across
+SDR Filmmaker, HDR10 Filmmaker and HDR10 Cinema. The results still listed
+SDR and HDR10 work as pending. HGiG is set separately and that batch
+result does not establish its state.
+
+For imports, use the app ID together with the exact input and mode in
+the [webOS OSE settings API](https://www.webosose.org/docs/reference/ls2-api/com-webos-service-settings/#setsystemsettings).
+The dashboard's normal control still follows LG's `current_app` path.
 
 On a C2 (webOS 9.2.2), `dynamicColor` offers `off`, `low`, `medium`, `high`
 and `user`, and LG's menu calls it Colour adjustment, under Fine Tune. The

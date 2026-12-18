@@ -10408,6 +10408,11 @@
     "text": "Nije moguće povezivanje sa TV-om. Proverite da li je vaš telefon na istoj mreži.",
     "from": "Could not reach the TV. Check your phone is on the same network."
   },
+  "pic.packBackup": {"text": "Preuzmi paket za vraćanje", "from": "Download rollback pack"},
+  "pic.packOpenApp": {"text": "otvorite webOS aplikaciju i ponovo prikažite pregled", "from": "open a webOS app and preview again"},
+  "pic.packTruMotionScope": {"text": "Ostavite istu aplikaciju otvorenu. Aplikacije koje koriste ovaj ulaz i režim slike mogu da dele postavku TruMotion.", "from": "Keep the same app open. TruMotion can be shared by apps using this input and picture mode."},
+  "pic.importTruMotionScope": {"text": "Aplikacije koje koriste ovaj ulaz i režim slike mogu da dele postavku TruMotion. Ostavite na ekranu aplikaciju navedenu u izvozu.", "from": "TruMotion can be shared by apps using this input and picture mode. Keep the app recorded in the export on screen."},
+  "pic.importAppMismatch": {"text": "otvorite aplikaciju navedenu u izvozu", "from": "open the app recorded in the export"},
   "pic.aspect": {
     "text": "Odnos stranica",
     "from": "Aspect ratio"

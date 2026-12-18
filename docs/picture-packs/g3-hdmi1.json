@@ -2,8 +2,8 @@
   "format": "glasshouse-picture-pack",
   "version": 2,
   "id": "lg-g3-hdmi1",
-  "revision": 1,
-  "title": "LG G3 · HDMI 1",
+  "revision": 2,
+  "title": "LG G3 · PlayStation 5 · HDMI 1 · Template 19.6",
   "source": {
     "title": "LG OLEDs 2023–2025 Optimized Settings",
     "revision": "19.6",
@@ -12,74 +12,9 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Four HDMI movie and gaming profiles from sheet 19.6, bound to the physical HDMI 1 port."
+    "adaptation": "Includes the PlayStation 5 SDR and HDR10 gaming profiles and HDR10 Cinema for movies from sheet 19.6. Fixed to HDMI 1. SDR OLED Pixel Brightness uses the sheet’s starting value of 65."
   },
   "profiles": [
-    {
-      "id": "hdmi-films-hdr-cinema",
-      "title": "HDR10 · Cinema (Movies)",
-      "target": {
-        "modelFamilies": [
-          "G3"
-        ],
-        "source": "hdmi",
-        "signal": "hdr",
-        "mode": "cinema",
-        "input": "hdmi1"
-      },
-      "settings": {
-        "contrast": 100,
-        "brightness": 49,
-        "color": 50,
-        "backlight": 100,
-        "tint": 0,
-        "colorTemperature": -45,
-        "sharpness": 14,
-        "gamma": "medium",
-        "peakBrightness": "high",
-        "dynamicContrast": "off",
-        "colorGamut": "auto",
-        "superResolution": "low",
-        "noiseReduction": "off",
-        "mpegNoiseReduction": "off",
-        "smoothGradation": "low",
-        "realCinema": true,
-        "expressionEnhancer": "off",
-        "hdrDynamicToneMapping": "on"
-      }
-    },
-    {
-      "id": "hdmi-films-dolby-vision-vivid",
-      "title": "Dolby Vision · Vivid (Movies)",
-      "target": {
-        "modelFamilies": [
-          "G3"
-        ],
-        "source": "hdmi",
-        "signal": "dolbyVision",
-        "mode": "vivid",
-        "input": "hdmi1"
-      },
-      "settings": {
-        "contrast": 100,
-        "brightness": 46,
-        "color": 48,
-        "backlight": 100,
-        "tint": 0,
-        "colorTemperature": -45,
-        "sharpness": 14,
-        "gamma": "medium",
-        "peakBrightness": "high",
-        "dynamicContrast": "off",
-        "colorGamut": "native",
-        "superResolution": "low",
-        "noiseReduction": "off",
-        "mpegNoiseReduction": "off",
-        "smoothGradation": "low",
-        "realCinema": true,
-        "expressionEnhancer": "off"
-      }
-    },
     {
       "id": "hdmi-jeu-sdr-filmmaker",
       "title": "SDR · Filmmaker (Gaming)",
@@ -107,7 +42,8 @@
         "noiseReduction": "off",
         "mpegNoiseReduction": "off",
         "smoothGradation": "off",
-        "realCinema": false
+        "realCinema": false,
+        "backlight": 65
       }
     },
     {
@@ -140,6 +76,39 @@
         "smoothGradation": "off",
         "realCinema": false,
         "expressionEnhancer": "off"
+      }
+    },
+    {
+      "id": "hdmi-films-hdr-cinema",
+      "title": "HDR10 · Cinema (Movies)",
+      "target": {
+        "modelFamilies": [
+          "G3"
+        ],
+        "source": "hdmi",
+        "signal": "hdr",
+        "mode": "cinema",
+        "input": "hdmi1"
+      },
+      "settings": {
+        "contrast": 100,
+        "brightness": 49,
+        "color": 50,
+        "backlight": 100,
+        "tint": 0,
+        "colorTemperature": -45,
+        "sharpness": 14,
+        "gamma": "medium",
+        "peakBrightness": "high",
+        "dynamicContrast": "off",
+        "colorGamut": "auto",
+        "superResolution": "low",
+        "noiseReduction": "off",
+        "mpegNoiseReduction": "off",
+        "smoothGradation": "low",
+        "realCinema": true,
+        "expressionEnhancer": "off",
+        "hdrDynamicToneMapping": "on"
       }
     }
   ]

@@ -33,7 +33,13 @@ pending signals. When only some inactive values differ, the preview and
 result group the remaining work by signal. Motion Pro and OLED Motion
 tests cover a temporary switch, a targeted write, return of the original
 mode, reimport of the original value and skipping an unavailable return
-value.
+value. TruMotion import tests cover an explicit input and mode, a value
+shared across apps in that mode, return of the original value and refusal
+when the app changes or the read does not confirm the requested scope.
+The G3 webOS pack test covers one confirmation per signal, an excluded
+Dolby Vision profile, a temporary mode switch, app changes invalidating
+the preview, and reimport of the original values. The dashboard test
+checks that the rollback download includes only previewed changes.
 
 ## On every pull request
 

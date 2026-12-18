@@ -2,8 +2,8 @@
   "format": "glasshouse-picture-pack",
   "version": 1,
   "id": "lg-g3-apps-webos",
-  "revision": 1,
-  "title": "LG G3 · webOS Apps",
+  "revision": 3,
+  "title": "LG G3 · webOS Movies · Template 19.6",
   "source": {
     "title": "LG OLEDs 2023–2025 Optimized Settings",
     "revision": "19.6",
@@ -12,7 +12,7 @@
       "Aesop"
     ],
     "url": "https://www.patreon.com/techoptimized/posts/lg-2017-2026-for-63754947",
-    "adaptation": "Combines the three webOS profiles from sheet 19.6 with adaptations for HDR Filmmaker and Dolby Vision Cinema."
+    "adaptation": "Three webOS movie profiles from sheet 19.6. SDR OLED Pixel Brightness uses the sheet’s starting value of 65."
   },
   "profiles": [
     {
@@ -41,7 +41,9 @@
         "noiseReduction": "off",
         "mpegNoiseReduction": "off",
         "smoothGradation": "low",
-        "realCinema": true
+        "realCinema": true,
+        "truMotionMode": "cinemaClear",
+        "backlight": 65
       }
     },
     {
@@ -73,37 +75,8 @@
         "smoothGradation": "low",
         "realCinema": true,
         "expressionEnhancer": "off",
-        "hdrDynamicToneMapping": "on"
-      }
-    },
-    {
-      "id": "webos-hdr-filmmaker-films",
-      "title": "HDR10 · Filmmaker",
-      "target": {
-        "modelFamilies": [
-          "G3"
-        ],
-        "source": "webos-app",
-        "signal": "hdr",
-        "mode": "filmmaker"
-      },
-      "settings": {
-        "contrast": 100,
-        "brightness": 49,
-        "color": 50,
-        "backlight": 100,
-        "tint": 0,
-        "colorTemperature": -45,
-        "sharpness": 14,
-        "peakBrightness": "high",
-        "dynamicContrast": "off",
-        "colorGamut": "auto",
-        "superResolution": "low",
-        "noiseReduction": "off",
-        "mpegNoiseReduction": "off",
-        "smoothGradation": "low",
-        "realCinema": true,
-        "expressionEnhancer": "off"
+        "hdrDynamicToneMapping": "on",
+        "truMotionMode": "cinemaClear"
       }
     },
     {
@@ -134,31 +107,8 @@
         "mpegNoiseReduction": "off",
         "smoothGradation": "low",
         "realCinema": true,
-        "expressionEnhancer": "off"
-      }
-    },
-    {
-      "id": "webos-dolby-vision-cinema-films",
-      "title": "Dolby Vision · Cinema",
-      "target": {
-        "modelFamilies": [
-          "G3"
-        ],
-        "source": "webos-app",
-        "signal": "dolbyVision",
-        "mode": "cinema"
-      },
-      "settings": {
-        "tint": 0,
-        "colorTemperature": -45,
-        "sharpness": 14,
-        "dynamicContrast": "off",
-        "superResolution": "low",
-        "noiseReduction": "off",
-        "mpegNoiseReduction": "off",
-        "smoothGradation": "low",
-        "realCinema": true,
-        "expressionEnhancer": "off"
+        "expressionEnhancer": "off",
+        "truMotionMode": "cinemaClear"
       }
     }
   ]

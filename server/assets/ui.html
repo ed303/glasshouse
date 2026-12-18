@@ -783,6 +783,7 @@
             <p id="pic-import-status" role="status" hidden></p>
             <ul id="pic-import-diff" hidden></ul>
             <div id="pic-import-actions" hidden>
+              <button type="button" class="pill idle" id="pic-import-backup" onclick="downloadPicturePackBackup()" data-t="pic.packBackup" hidden>Download rollback pack</button>
               <button type="button" class="pill idle" id="pic-import-apply" onclick="applyPictureImport()"></button>
               <button type="button" class="pill idle" onclick="cancelPictureImport()" data-t="common.cancel">Cancel</button>
             </div>

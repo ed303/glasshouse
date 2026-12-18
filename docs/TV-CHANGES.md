@@ -4,7 +4,9 @@
 
 A Picture export import reads and changes eligible settings of the active
 mode. It uses the same service as the existing Picture controls and marks
-the mode as adjusted when LG does so for that control.
+the mode as adjusted when LG does so for that control. A TruMotion import
+reads and writes the exact input and picture mode while the app in the
+export is on screen. Apps using the same profile can share the value.
 
 A G3 pack batch reads LG's model and the settings of selected profiles.
 It writes supported scalar sliders to the exact input and picture mode
@@ -18,6 +20,10 @@ If the source changed or the original mode could not be verified, it
 stops and reports the failed restoration. A custom pack can include Motion
 Pro or OLED Motion. Glasshouse checks whether the target mode offers the
 proposed and original values before writing one of these controls.
+In a G3 webOS pack, TruMotion uses the app on screen and the exact
+input and picture mode. A pack containing TruMotion applies one signal
+per confirmation. Glasshouse checks LG's available choices before
+writing TruMotion and reads the value back at the same address.
 
 ## Audio capabilities and DTS forwarding
 
